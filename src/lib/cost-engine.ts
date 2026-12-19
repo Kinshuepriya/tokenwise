@@ -1,13 +1,15 @@
 
-export interface ModelPricing {
+export interface CostPricing {
   name: string;
   inputPrice: number;
   outputPrice: number;
+  cachedInputPrice?: number;
 }
 
 export interface Workload {
-  model: ModelPricing;
+  model: CostPricing;
   monthlyInputTokens: number;
+  monthlyCachedInputTokens?: number;
   monthlyOutputTokens: number;
 }
 
@@ -24,13 +26,16 @@ function validateTokens(tokens: number): void {
   }
 }
 
-function validatePricing(pricing: ModelPricing): void {
+function validatePricing(pricing: CostPricing): void {
   if (
     !pricing.name.trim() ||
     !Number.isFinite(pricing.inputPrice) ||
     !Number.isFinite(pricing.outputPrice) ||
     pricing.inputPrice < 0 ||
-    pricing.outputPrice < 0
+    pricing.outputPrice < 0 ||
+    (pricing.cachedInputPrice !== undefined &&
+      (!Number.isFinite(pricing.cachedInputPrice) ||
+        pricing.cachedInputPrice < 0))
   ) {
     throw new Error("Invalid model pricing.");
   }
@@ -39,16 +44,28 @@ function validatePricing(pricing: ModelPricing): void {
 export function calculateCost(
   inputTokens: number,
   outputTokens: number,
-  pricing: ModelPricing
+  pricing: CostPricing,
+  cachedInputTokens = 0
 ): number {
   validateTokens(inputTokens);
   validateTokens(outputTokens);
+  validateTokens(cachedInputTokens);
+  if (cachedInputTokens > inputTokens) {
+    throw new Error("Cached input tokens cannot exceed total input tokens.");
+  }
   validatePricing(pricing);
 
-  const inputCost = (inputTokens / 1_000_000) * pricing.inputPrice;
+  if (cachedInputTokens > 0 && pricing.cachedInputPrice === undefined) {
+    throw new Error("Cached input tokens require a cached input price.");
+  }
+
+  const regularInputTokens = inputTokens - cachedInputTokens;
+  const inputCost = (regularInputTokens / 1_000_000) * pricing.inputPrice;
+  const cachedInputCost =
+    (cachedInputTokens / 1_000_000) * (pricing.cachedInputPrice ?? 0);
   const outputCost = (outputTokens / 1_000_000) * pricing.outputPrice;
 
-  const total = inputCost + outputCost;
+  const total = inputCost + cachedInputCost + outputCost;
 
   if (!Number.isFinite(total)) {
     throw new Error("Calculated cost is not finite.");
@@ -59,18 +76,20 @@ export function calculateCost(
 
 export function analyzeWorkload(
   workload: Workload,
-  optimizedModel: ModelPricing
+  optimizedModel: CostPricing
 ): CostResult {
   const currentCost = calculateCost(
     workload.monthlyInputTokens,
     workload.monthlyOutputTokens,
-    workload.model
+    workload.model,
+    workload.monthlyCachedInputTokens
   );
 
   const optimizedCost = calculateCost(
     workload.monthlyInputTokens,
     workload.monthlyOutputTokens,
-    optimizedModel
+    optimizedModel,
+    workload.monthlyCachedInputTokens
   );
 
   const monthlySavings = currentCost - optimizedCost;

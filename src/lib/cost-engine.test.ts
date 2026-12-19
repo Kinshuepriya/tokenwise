@@ -24,6 +24,63 @@ describe("TokenWise Cost Engine", () => {
     expect(calculateCost(10_000_000, 2_000_000, pricing)).toBe(36);
   });
 
+  it("calculates cached input tokens at the cached input price", () => {
+    expect(
+      calculateCost(
+        1_000_000,
+        0,
+        { ...pricing, cachedInputPrice: 0.5 },
+        400_000
+      )
+    ).toBe(1.4);
+  });
+
+  it("subtracts cached tokens from regular input tokens", () => {
+    const result = calculateCost(
+      1_000_000,
+      1_000_000,
+      { ...pricing, cachedInputPrice: 0.5 },
+      400_000
+    );
+
+    expect(result).toBe(9.4);
+  });
+
+  it("preserves regular input pricing when cached tokens are zero", () => {
+    expect(
+      calculateCost(
+        1_000_000,
+        0,
+        { ...pricing, cachedInputPrice: 0.5 },
+        0
+      )
+    ).toBe(2);
+  });
+
+  it("rejects cached tokens exceeding total input tokens", () => {
+    expect(() => calculateCost(100, 0, pricing, 101)).toThrow(
+      "Cached input tokens cannot exceed total input tokens."
+    );
+  });
+
+  it("rejects negative cached token counts", () => {
+    expect(() => calculateCost(100, 0, pricing, -1)).toThrow(
+      "Token counts must be non-negative safe integers."
+    );
+  });
+
+  it("rejects fractional cached token counts", () => {
+    expect(() => calculateCost(100, 0, pricing, 10.5)).toThrow(
+      "Token counts must be non-negative safe integers."
+    );
+  });
+
+  it("rejects cached tokens when the model has no cached input price", () => {
+    expect(() => calculateCost(100, 0, pricing, 10)).toThrow(
+      "Cached input tokens require a cached input price."
+    );
+  });
+
   it("returns zero when token usage is zero", () => {
     expect(calculateCost(0, 0, pricing)).toBe(0);
   });
