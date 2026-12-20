@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import WorkloadAnalyzer from "@/components/WorkloadAnalyzer";
 
 export default function Home() {
   return (
@@ -91,21 +92,7 @@ export default function Home() {
           optimization opportunities.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-          <textarea
-            placeholder="Example: We process 50,000 customer support requests per month using GPT-4o..."
-            className="min-h-36 w-full resize-none bg-transparent text-white outline-none placeholder:text-gray-600"
-          />
-
-          <div className="mt-5 flex justify-end">
-            <button
-              disabled
-              className="cursor-not-allowed rounded-lg bg-violet-600/50 px-6 py-3 font-medium text-white"
-            >
-              Analyze Workload — Coming Soon
-            </button>
-          </div>
-        </div>
+        <WorkloadAnalyzer />
       </section>
 
       <footer className="border-t border-white/10 px-8 py-8 text-center text-sm text-gray-500">

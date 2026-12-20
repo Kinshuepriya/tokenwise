@@ -52,6 +52,20 @@ describe("Catalogue cost adapter", () => {
     });
   });
 
+  it("allows cached usage when both selected models have cached pricing", () => {
+    expect(() =>
+      analyzeCatalogWorkload(
+        {
+          modelId: "gpt-6.2-sol",
+          monthlyInputTokens: 1_000,
+          monthlyCachedInputTokens: 100,
+          monthlyOutputTokens: 1_000,
+        },
+        "mistral-large-4"
+      )
+    ).not.toThrow();
+  });
+
   it("matches direct cost-engine workload analysis", () => {
     const workload = {
       modelId: "gpt-6.2-sol",
@@ -119,6 +133,140 @@ describe("Catalogue cost adapter", () => {
       expect(() => calculateCatalogCost(model.id, 100, 0, 10)).toThrow(
         "Cached input tokens require a cached input price."
       );
+    } finally {
+      lookupSpy.mockRestore();
+    }
+  });
+
+  it("rejects cached usage when the current model has no cached price", () => {
+    const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    expect(currentModel).toBeDefined();
+    expect(optimizedModel).toBeDefined();
+    if (!currentModel || !optimizedModel) return;
+
+    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
+      currentModel;
+    const lookupSpy = vi
+      .spyOn(pricingCatalog, "getModelById")
+      .mockImplementation((id) =>
+        id === currentModel.id ? currentWithoutCache : optimizedModel
+      );
+
+    try {
+      expect(() =>
+        analyzeCatalogWorkload(
+          {
+            modelId: currentModel.id,
+            monthlyInputTokens: 100,
+            monthlyCachedInputTokens: 10,
+            monthlyOutputTokens: 100,
+          },
+          optimizedModel.id
+        )
+      ).toThrow('Current model "GPT-6.2 Sol" does not support cached-input pricing.');
+    } finally {
+      lookupSpy.mockRestore();
+    }
+  });
+
+  it("rejects cached usage when the optimized model has no cached price", () => {
+    const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    expect(currentModel).toBeDefined();
+    expect(optimizedModel).toBeDefined();
+    if (!currentModel || !optimizedModel) return;
+
+    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
+      optimizedModel;
+    const lookupSpy = vi
+      .spyOn(pricingCatalog, "getModelById")
+      .mockImplementation((id) =>
+        id === optimizedModel.id ? optimizedWithoutCache : currentModel
+      );
+
+    try {
+      expect(() =>
+        analyzeCatalogWorkload(
+          {
+            modelId: currentModel.id,
+            monthlyInputTokens: 100,
+            monthlyCachedInputTokens: 10,
+            monthlyOutputTokens: 100,
+          },
+          optimizedModel.id
+        )
+      ).toThrow('Optimized model "Mistral Large 4" does not support cached-input pricing.');
+    } finally {
+      lookupSpy.mockRestore();
+    }
+  });
+
+  it("identifies both models when neither has cached pricing", () => {
+    const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    expect(currentModel).toBeDefined();
+    expect(optimizedModel).toBeDefined();
+    if (!currentModel || !optimizedModel) return;
+
+    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
+      currentModel;
+    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
+      optimizedModel;
+    const lookupSpy = vi
+      .spyOn(pricingCatalog, "getModelById")
+      .mockImplementation((id) =>
+        id === currentModel.id ? currentWithoutCache : optimizedWithoutCache
+      );
+
+    try {
+      expect(() =>
+        analyzeCatalogWorkload(
+          {
+            modelId: currentModel.id,
+            monthlyInputTokens: 100,
+            monthlyCachedInputTokens: 10,
+            monthlyOutputTokens: 100,
+          },
+          optimizedModel.id
+        )
+      ).toThrow(
+        'Current model "GPT-6.2 Sol" and Optimized model "Mistral Large 4" do not support cached-input pricing.'
+      );
+    } finally {
+      lookupSpy.mockRestore();
+    }
+  });
+
+  it("allows zero cached usage when neither model has cached pricing", () => {
+    const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    expect(currentModel).toBeDefined();
+    expect(optimizedModel).toBeDefined();
+    if (!currentModel || !optimizedModel) return;
+
+    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
+      currentModel;
+    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
+      optimizedModel;
+    const lookupSpy = vi
+      .spyOn(pricingCatalog, "getModelById")
+      .mockImplementation((id) =>
+        id === currentModel.id ? currentWithoutCache : optimizedWithoutCache
+      );
+
+    try {
+      expect(
+        analyzeCatalogWorkload(
+          {
+            modelId: currentModel.id,
+            monthlyInputTokens: 100,
+            monthlyCachedInputTokens: 0,
+            monthlyOutputTokens: 100,
+          },
+          optimizedModel.id
+        )
+      ).toHaveProperty("currentCost");
     } finally {
       lookupSpy.mockRestore();
     }

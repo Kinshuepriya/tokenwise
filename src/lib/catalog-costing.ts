@@ -37,11 +37,30 @@ export function analyzeCatalogWorkload(
   optimizedModelId: string
 ): CostResult {
   const { modelId, ...usage } = workload;
+  const currentModel = requireModel(modelId);
+  const optimizedModel = requireModel(optimizedModelId);
+  if ((workload.monthlyCachedInputTokens ?? 0) > 0) {
+    const unsupportedModels = [
+      currentModel.cachedInputPrice === undefined
+        ? `Current model "${currentModel.name}"`
+        : null,
+      optimizedModel.cachedInputPrice === undefined
+        ? `Optimized model "${optimizedModel.name}"`
+        : null,
+    ].filter((model): model is string => model !== null);
+    if (unsupportedModels.length > 0) {
+      const supportVerb = unsupportedModels.length === 1 ? "does not" : "do not";
+      throw new Error(
+        `${unsupportedModels.join(" and ")} ${supportVerb} support cached-input pricing.`
+      );
+    }
+  }
+
   return analyzeWorkload(
     {
       ...usage,
-      model: requireModel(modelId),
+      model: currentModel,
     },
-    requireModel(optimizedModelId)
+    optimizedModel
   );
 }
