@@ -1,7 +1,7 @@
-
 import { describe, it, expect } from "vitest";
 import {
   calculateCost,
+  calculateBatchCost,
   analyzeWorkload,
 } from "./cost-engine";
 
@@ -164,5 +164,148 @@ describe("TokenWise Cost Engine", () => {
     expect(result.currentCost).toBe(0);
     expect(result.monthlySavings).toBe(-0.002);
     expect(result.savingsPercentage).toBe(0);
+  });
+
+  it("calculates batch input and output costs using explicit batch prices", () => {
+    expect(
+      calculateBatchCost(
+        1_000_000,
+        1_000_000,
+        {
+          name: "Batch Model",
+          inputPrice: 2,
+          outputPrice: 8,
+          batchInputPrice: 1,
+          batchOutputPrice: 4,
+        }
+      )
+    ).toBe(5);
+  });
+
+  it("rejects batch calculations when batch prices are missing", () => {
+    expect(() =>
+      calculateBatchCost(1_000_000, 1_000_000, pricing)
+    ).toThrow("Batch pricing requires batch input and output prices.");
+  });
+
+  it("rejects invalid batch prices", () => {
+    expect(() =>
+      calculateBatchCost(1_000_000, 0, {
+        name: "Invalid Batch Model",
+        inputPrice: 2,
+        outputPrice: 8,
+        batchInputPrice: -1,
+        batchOutputPrice: 4,
+      })
+    ).toThrow("Invalid model pricing.");
+  });
+
+  it("rejects invalid batch output and cached batch prices", () => {
+    expect(() =>
+      calculateBatchCost(1_000_000, 0, {
+        name: "Invalid Batch Output",
+        inputPrice: 2,
+        outputPrice: 8,
+        batchInputPrice: 1,
+        batchOutputPrice: -4,
+      })
+    ).toThrow("Invalid model pricing.");
+
+    expect(() =>
+      calculateBatchCost(1_000_000, 0, {
+        name: "Invalid Batch Cached Price",
+        inputPrice: 2,
+        outputPrice: 8,
+        batchInputPrice: 1,
+        batchOutputPrice: 4,
+        batchCachedInputPrice: -0.5,
+      })
+    ).toThrow("Invalid model pricing.");
+  });
+
+  it("calculates batch cached input with explicitly supplied batch cached pricing", () => {
+    expect(
+      calculateBatchCost(
+        1_000_000,
+        1_000_000,
+        {
+          name: "Batch Cached Model",
+          inputPrice: 2,
+          outputPrice: 8,
+          batchInputPrice: 1,
+          batchOutputPrice: 4,
+          batchCachedInputPrice: 0.5,
+        },
+        400_000
+      )
+    ).toBe(4.8);
+  });
+
+  it("rejects batch cached tokens when batch cached pricing is missing", () => {
+    expect(() =>
+      calculateBatchCost(
+        1_000_000,
+        0,
+        {
+          name: "No Batch Cache",
+          inputPrice: 2,
+          outputPrice: 8,
+          batchInputPrice: 1,
+          batchOutputPrice: 4,
+        },
+        100_000
+      )
+    ).toThrow("Cached input tokens require batch cached input pricing.");
+  });
+
+  it("returns zero for zero batch usage", () => {
+    expect(
+      calculateBatchCost(0, 0, {
+        name: "Zero Batch Model",
+        inputPrice: 2,
+        outputPrice: 8,
+        batchInputPrice: 1,
+        batchOutputPrice: 4,
+      })
+    ).toBe(0);
+  });
+
+  it("rejects batch cached tokens exceeding total input", () => {
+    expect(() =>
+      calculateBatchCost(
+        100,
+        0,
+        {
+          name: "Batch Cache Limit",
+          inputPrice: 2,
+          outputPrice: 8,
+          batchInputPrice: 1,
+          batchOutputPrice: 4,
+          batchCachedInputPrice: 0.5,
+        },
+        101
+      )
+    ).toThrow("Cached input tokens cannot exceed total input tokens.");
+  });
+
+  it("preserves standard pricing when batch calculations are not used", () => {
+    expect(calculateCost(1_000_000, 1_000_000, pricing)).toBe(10);
+  });
+
+  it("rejects negative and fractional batch token counts", () => {
+    const batchPricing = {
+      name: "Batch Token Validation",
+      inputPrice: 2,
+      outputPrice: 8,
+      batchInputPrice: 1,
+      batchOutputPrice: 4,
+    };
+
+    expect(() => calculateBatchCost(-1, 0, batchPricing)).toThrow(
+      "Token counts must be non-negative safe integers."
+    );
+    expect(() => calculateBatchCost(10.5, 0, batchPricing)).toThrow(
+      "Token counts must be non-negative safe integers."
+    );
   });
 });

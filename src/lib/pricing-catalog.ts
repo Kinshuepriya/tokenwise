@@ -1,4 +1,3 @@
-
 import type { CostPricing } from "./cost-engine";
 
 export interface ModelPricing extends CostPricing {
@@ -22,6 +21,9 @@ export const pricingCatalog: ModelPricing[] = [
     inputPrice: 2.00,
     outputPrice: 10.00,
     cachedInputPrice: 0.10,
+    batchInputPrice: 1.00,
+    batchOutputPrice: 5.00,
+    batchCachedInputPrice: 0.05,
     currency: "USD",
     unit: "per_million_tokens",
     pricingTier: "standard",
@@ -35,6 +37,9 @@ export const pricingCatalog: ModelPricing[] = [
     inputPrice: 2.00,
     outputPrice: 10.00,
     cachedInputPrice: 0.10,
+    batchInputPrice: 1.00,
+    batchOutputPrice: 5.00,
+    batchCachedInputPrice: 0.05,
     currency: "USD",
     unit: "per_million_tokens",
     pricingTier: "standard",
