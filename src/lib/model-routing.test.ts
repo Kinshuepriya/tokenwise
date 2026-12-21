@@ -19,7 +19,7 @@ const allModelIds = [
 function route(overrides: Partial<RoutingRequest> = {}) {
   return routeWorkload({
     workload: baseWorkload,
-    taskCategory: "classification",
+    taskCategory: "coding",
     complexity: "low",
     eligibleModelIds: allModelIds,
     ...overrides,
@@ -192,5 +192,53 @@ describe("Model routing", () => {
     expect(() =>
       route({ eligibleModelIds: ["gpt-6.2-sol", "gpt-6.2-sol"] })
     ).toThrow("Duplicate eligible model ID: gpt-6.2-sol");
+  });
+    it("excludes models without documented support for the requested task", () => {
+    const result = route({
+      taskCategory: "classification",
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4"],
+    });
+
+    expect(result.status).toBe("no_match");
+    expect(result.selectedModelId).toBeNull();
+    expect(result.consideredModelIds).toEqual([]);
+    expect(result.excludedModelIds).toEqual([
+      "gpt-6.2-sol",
+      "mistral-large-4",
+    ]);
+    expect(result.explanation).toContain(
+      "lacked documented evidence for classification",
+    );
+  });
+
+  it("routes reasoning tasks only to models with documented reasoning evidence", () => {
+    const result = route({
+      taskCategory: "reasoning",
+      eligibleModelIds: [
+        "gpt-6.2-sol",
+        "mistral-large-4",
+        "mistral-small-4",
+      ],
+    });
+
+    expect(result.status).toBe("routed");
+    expect(result.selectedModelId).toBe("mistral-small-4");
+    expect(result.consideredModelIds).toEqual([
+      "mistral-large-4",
+      "mistral-small-4",
+    ]);
+    expect(result.excludedModelIds).toEqual(["gpt-6.2-sol"]);
+  });
+
+  it("does not claim that complexity levels have been benchmarked", () => {
+    const result = route({
+      taskCategory: "coding",
+      complexity: "high",
+    });
+
+    expect(result.status).toBe("routed");
+    expect(result.explanation).toContain(
+      "has not been benchmarked",
+    );
   });
 });

@@ -1,15 +1,19 @@
+
 import type { CatalogWorkload } from "./catalog-costing";
 import { calculateCatalogCost } from "./catalog-costing";
-import { getModelById, pricingCatalog } from "./pricing-catalog";
+import {
+  hasDocumentedTaskSupport,
+} from "./model-capabilities";
+import {
+  getModelById,
+  pricingCatalog,
+} from "./pricing-catalog";
+import type {
+  TaskCategory,
+  TaskComplexity,
+} from "./workload-types";
 
-export type TaskCategory =
-  | "classification"
-  | "summarisation"
-  | "coding"
-  | "reasoning"
-  | "extraction";
-
-export type TaskComplexity = "low" | "medium" | "high";
+export type { TaskCategory, TaskComplexity } from "./workload-types";
 
 export interface RoutingRequest {
   workload: CatalogWorkload;
@@ -47,7 +51,7 @@ const taskComplexities: readonly TaskComplexity[] = [
 
 function validateRoutingMetadata(
   taskCategory: TaskCategory,
-  complexity: TaskComplexity
+  complexity: TaskComplexity,
 ): void {
   if (!taskCategories.includes(taskCategory)) {
     throw new Error(`Invalid task category: ${String(taskCategory)}`);
@@ -70,24 +74,24 @@ function validateTokenUsage(workload: CatalogWorkload): void {
   for (const tokens of tokenCounts) {
     if (!Number.isSafeInteger(tokens) || tokens < 0) {
       throw new Error(
-        "Token counts must be non-negative safe integers."
+        "Token counts must be non-negative safe integers.",
       );
     }
   }
 
   if (cachedInputTokens > workload.monthlyInputTokens) {
     throw new Error(
-      "Cached input tokens cannot exceed total input tokens."
+      "Cached input tokens cannot exceed total input tokens.",
     );
   }
 }
 
 export function routeWorkload(
-  request: RoutingRequest
+  request: RoutingRequest,
 ): RoutingResult {
   validateRoutingMetadata(
     request.taskCategory,
-    request.complexity
+    request.complexity,
   );
 
   if (
@@ -96,32 +100,30 @@ export function routeWorkload(
       request.maxMonthlyCost < 0)
   ) {
     throw new Error(
-      "Invalid budget: maxMonthlyCost must be a non-negative finite number."
+      "Invalid budget: maxMonthlyCost must be a non-negative finite number.",
     );
   }
 
   if (!getModelById(request.workload.modelId)) {
     throw new Error(
-      `Unknown model ID: ${request.workload.modelId}`
+      `Unknown model ID: ${request.workload.modelId}`,
     );
   }
 
   validateTokenUsage(request.workload);
 
-  // Reject duplicate eligible model IDs.
   const seenEligibleIds = new Set<string>();
 
   for (const modelId of request.eligibleModelIds) {
     if (seenEligibleIds.has(modelId)) {
       throw new Error(
-        `Duplicate eligible model ID: ${modelId}`
+        `Duplicate eligible model ID: ${modelId}`,
       );
     }
 
     seenEligibleIds.add(modelId);
   }
 
-  // Handle an empty eligible model list.
   if (request.eligibleModelIds.length === 0) {
     return {
       status: "no_match",
@@ -137,7 +139,6 @@ export function routeWorkload(
     };
   }
 
-  // Validate all eligible model IDs.
   const eligibleIds = new Set(request.eligibleModelIds);
 
   for (const modelId of request.eligibleModelIds) {
@@ -160,15 +161,26 @@ export function routeWorkload(
 
   let excludedForBudget = 0;
   let excludedWithoutCachedPricing = 0;
+  let excludedWithoutTaskEvidence = 0;
 
-  // Iterate through the catalogue to preserve its ordering
-  // when two or more models have identical costs.
   for (const model of pricingCatalog) {
     if (!eligibleIds.has(model.id)) {
       continue;
     }
 
-    // Exclude models without cached-input pricing.
+    // Require documented evidence for the requested task.
+    if (
+      !hasDocumentedTaskSupport(
+        model.id,
+        request.taskCategory,
+      )
+    ) {
+      excludedWithoutTaskEvidence++;
+      excludedModelIds.push(model.id);
+      continue;
+    }
+
+    // Cached-token workloads require cached-input pricing.
     if (
       cachedInputTokens > 0 &&
       model.cachedInputPrice === undefined
@@ -178,17 +190,15 @@ export function routeWorkload(
       continue;
     }
 
-    // Reuse the existing catalogue cost engine.
     const monthlyCost = calculateCatalogCost(
       model.id,
       request.workload.monthlyInputTokens,
       request.workload.monthlyOutputTokens,
-      cachedInputTokens
+      cachedInputTokens,
     );
 
     consideredModelIds.push(model.id);
 
-    // Enforce the monthly budget.
     if (
       request.maxMonthlyCost !== undefined &&
       monthlyCost > request.maxMonthlyCost
@@ -198,8 +208,6 @@ export function routeWorkload(
       continue;
     }
 
-    // Select the lowest-cost eligible model.
-    // Strictly less-than preserves catalogue order on ties.
     if (
       selected === null ||
       monthlyCost < selected.monthlyCost
@@ -212,7 +220,6 @@ export function routeWorkload(
     }
   }
 
-  // Return successful routing result.
   if (selected !== null) {
     return {
       status: "routed",
@@ -224,34 +231,37 @@ export function routeWorkload(
       consideredModelIds,
       excludedModelIds,
       explanation:
-        `${selected.modelName} (${selected.modelId}) was selected as the lowest-cost model satisfying the supplied eligibility, cached-pricing, and budget constraints. Task metadata: ${request.taskCategory}, ${request.complexity} complexity.` +
-        (excludedModelIds.length > 0
-          ? ` Excluded eligible models: ${excludedModelIds.join(", ")}.`
+        `${selected.modelName} (${selected.modelId}) was selected as the lowest-cost model with documented support for ${request.taskCategory}, compatible cached-input pricing, and compliance with the supplied budget.` +
+        ` Complexity is recorded as ${request.complexity}, but model suitability for this complexity level has not been benchmarked.` +
+        (excludedWithoutTaskEvidence > 0
+          ? ` ${excludedWithoutTaskEvidence} model(s) were excluded because documented evidence for ${request.taskCategory} was not available.`
+          : "") +
+        (excludedWithoutCachedPricing > 0
+          ? ` ${excludedWithoutCachedPricing} model(s) were excluded because cached-input pricing is unsupported.`
+          : "") +
+        (excludedForBudget > 0
+          ? ` ${excludedForBudget} model(s) exceeded the monthly budget.`
           : ""),
     };
   }
 
-  // Explain why no model could be selected.
   const reasons: string[] = [];
+
+  if (excludedWithoutTaskEvidence > 0) {
+    reasons.push(
+      `${excludedWithoutTaskEvidence} eligible model(s) lacked documented evidence for ${request.taskCategory}`,
+    );
+  }
 
   if (excludedWithoutCachedPricing > 0) {
     reasons.push(
-      `${excludedWithoutCachedPricing} eligible model(s) were excluded because cached-input pricing is unsupported`
+      `${excludedWithoutCachedPricing} eligible model(s) lacked cached-input pricing`,
     );
   }
 
   if (excludedForBudget > 0) {
     reasons.push(
-      `No model matched because ${excludedForBudget} eligible model(s) exceed the monthly budget`
-    );
-  }
-
-  if (
-    consideredModelIds.length === 0 &&
-    reasons.length === 0
-  ) {
-    reasons.push(
-      "no eligible models are present in the catalogue"
+      `${excludedForBudget} eligible model(s) exceeded the monthly budget`,
     );
   }
 
@@ -265,6 +275,6 @@ export function routeWorkload(
     consideredModelIds,
     excludedModelIds,
     explanation:
-      `No model matched the routing constraints: ${reasons.join("; ")}.`,
+      `No model matched the routing constraints: ${reasons.join("; ") || "no eligible models could be evaluated"}.`,
   };
 }
