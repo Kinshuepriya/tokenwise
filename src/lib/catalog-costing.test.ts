@@ -5,6 +5,22 @@ import {
   analyzeCatalogWorkload,
   calculateCatalogCost,
 } from "./catalog-costing";
+import type { ModelPricing } from "./pricing-catalog";
+
+function modelWithoutCachedPricing(model: ModelPricing): ModelPricing {
+  return {
+    id: model.id,
+    provider: model.provider,
+    name: model.name,
+    inputPrice: model.inputPrice,
+    outputPrice: model.outputPrice,
+    currency: model.currency,
+    unit: model.unit,
+    pricingTier: model.pricingTier,
+    sourceUrl: model.sourceUrl,
+    verifiedAt: model.verifiedAt,
+  };
+}
 
 describe("Catalogue cost adapter", () => {
   it("calculates cost using a valid catalogue model ID", () => {
@@ -123,8 +139,7 @@ describe("Catalogue cost adapter", () => {
     expect(model).toBeDefined();
     if (!model) return;
 
-    const { cachedInputPrice: _cachedInputPrice, ...modelWithoutCachedPrice } =
-      model;
+    const modelWithoutCachedPrice = modelWithoutCachedPricing(model);
     const lookupSpy = vi
       .spyOn(pricingCatalog, "getModelById")
       .mockReturnValue(modelWithoutCachedPrice);
@@ -145,8 +160,7 @@ describe("Catalogue cost adapter", () => {
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
 
-    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
-      currentModel;
+    const currentWithoutCache = modelWithoutCachedPricing(currentModel);
     const lookupSpy = vi
       .spyOn(pricingCatalog, "getModelById")
       .mockImplementation((id) =>
@@ -177,8 +191,7 @@ describe("Catalogue cost adapter", () => {
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
 
-    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
-      optimizedModel;
+    const optimizedWithoutCache = modelWithoutCachedPricing(optimizedModel);
     const lookupSpy = vi
       .spyOn(pricingCatalog, "getModelById")
       .mockImplementation((id) =>
@@ -209,10 +222,8 @@ describe("Catalogue cost adapter", () => {
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
 
-    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
-      currentModel;
-    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
-      optimizedModel;
+    const currentWithoutCache = modelWithoutCachedPricing(currentModel);
+    const optimizedWithoutCache = modelWithoutCachedPricing(optimizedModel);
     const lookupSpy = vi
       .spyOn(pricingCatalog, "getModelById")
       .mockImplementation((id) =>
@@ -245,10 +256,8 @@ describe("Catalogue cost adapter", () => {
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
 
-    const { cachedInputPrice: _currentCachedPrice, ...currentWithoutCache } =
-      currentModel;
-    const { cachedInputPrice: _optimizedCachedPrice, ...optimizedWithoutCache } =
-      optimizedModel;
+    const currentWithoutCache = modelWithoutCachedPricing(currentModel);
+    const optimizedWithoutCache = modelWithoutCachedPricing(optimizedModel);
     const lookupSpy = vi
       .spyOn(pricingCatalog, "getModelById")
       .mockImplementation((id) =>

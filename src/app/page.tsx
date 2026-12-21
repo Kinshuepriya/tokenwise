@@ -54,16 +54,16 @@ export default function Home() {
           {[
             {
               title: "Analyze",
-              description: "Understand your current LLM spending and usage."
+              description: "Understand your current LLM spending and usage.",
             },
             {
               title: "Optimize",
-              description: "Find smarter models and cost-saving strategies."
+              description: "Find smarter models and cost-saving strategies.",
             },
             {
               title: "Save",
-              description: "Estimate potential savings across your workloads."
-            }
+              description: "Estimate potential savings across your workloads.",
+            },
           ].map((item) => (
             <div
               key={item.title}
@@ -88,7 +88,7 @@ export default function Home() {
           Understand your AI spending.
         </h2>
         <p className="mt-4 text-gray-400">
-          Tell us about your LLM workload. We'll help identify
+          Tell us about your LLM workload. We&apos;ll help identify
           optimization opportunities.
         </p>
 

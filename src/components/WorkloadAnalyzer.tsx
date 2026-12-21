@@ -1,7 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { analyzeCatalogWorkload } from "@/lib/catalog-costing";
+import {
+  recommendModels,
+  type ModelRecommendation,
+} from "@/lib/model-recommendations";
 import { pricingCatalog } from "@/lib/pricing-catalog";
 import type { CostResult } from "@/lib/cost-engine";
 
@@ -35,6 +39,7 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
   currency: "USD",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  roundingMode: "halfExpand",
 });
 
 export default function WorkloadAnalyzer() {
@@ -89,6 +94,34 @@ export default function WorkloadAnalyzer() {
             : missingCachedPricingModels.length > 0
               ? `${missingCachedPricingModels.join(" and ")} ${missingCachedPricingModels.length === 1 ? "does not" : "do not"} support cached-input pricing.`
               : "";
+  const recommendations = useMemo(() => {
+    const hasValidRecommendationInputs =
+      currentModel !== undefined &&
+      inputTokens !== undefined &&
+      cachedInputTokens !== undefined &&
+      outputTokens !== undefined &&
+      cachedInputTokens <= inputTokens &&
+      (cachedInputTokens === 0 ||
+        currentModel.cachedInputPrice !== undefined);
+
+    if (!hasValidRecommendationInputs) return null;
+
+    return recommendModels({
+      modelId,
+      monthlyInputTokens: inputTokens,
+      monthlyCachedInputTokens: cachedInputTokens,
+      monthlyOutputTokens: outputTokens,
+    });
+  }, [
+    modelId,
+    currentModel,
+    inputTokens,
+    cachedInputTokens,
+    outputTokens,
+  ]);
+  const alternativeRecommendations = recommendations
+    ?.filter((recommendation) => !recommendation.isCurrentModel)
+    .slice(0, 3);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -283,7 +316,68 @@ export default function WorkloadAnalyzer() {
           )}
         </section>
       )}
+
+      {recommendations && (
+        <section
+          aria-live="polite"
+          className="mt-6 border-t border-white/10 pt-6"
+        >
+          <h3 className="text-left text-lg font-semibold text-white">
+            Lowest-cost model alternatives
+          </h3>
+          <p className="mt-2 text-left text-sm text-gray-400">
+            Cost rankings do not guarantee equivalent model quality or capability.
+          </p>
+
+          {alternativeRecommendations?.length ? (
+            <div className="mt-3 space-y-3">
+              {alternativeRecommendations.map((recommendation) => (
+                <RecommendationRow
+                  key={recommendation.modelId}
+                  recommendation={recommendation}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-left text-sm text-gray-400">
+              No eligible alternatives are available for this workload.
+            </p>
+          )}
+        </section>
+      )}
     </div>
+  );
+}
+
+function RecommendationRow({
+  recommendation,
+}: {
+  recommendation: ModelRecommendation;
+}) {
+  return (
+    <article className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-medium text-white">
+            {recommendation.modelName}
+          </p>
+          <p className="mt-1 text-sm text-gray-400">
+            {recommendation.provider}
+          </p>
+        </div>
+        <p className="font-semibold text-violet-300">
+          {currencyFormatter.format(recommendation.monthlyCost)} / month
+        </p>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400">
+        <span>
+          Monthly savings: {currencyFormatter.format(recommendation.monthlySavings)}
+        </span>
+        <span>
+          Savings: {recommendation.savingsPercentage.toFixed(2)}%
+        </span>
+      </div>
+    </article>
   );
 }
 
