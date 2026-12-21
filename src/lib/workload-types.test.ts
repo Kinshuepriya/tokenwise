@@ -9,6 +9,7 @@ import {
 const validWorkload: WorkloadLine = {
   id: "workload-1",
   name: "Customer Support",
+  modelId: "gpt-6.2-sol",
   taskCategory: "classification",
   complexity: "medium",
   monthlyRequests: 10000,
@@ -33,6 +34,15 @@ describe("validateWorkloadLine", () => {
     expect(() =>
       validateWorkloadLine({ ...validWorkload, name: "" }),
     ).toThrow("Workload name cannot be empty.");
+  });
+
+  it("rejects an unknown model ID", () => {
+    expect(() =>
+      validateWorkloadLine({
+        ...validWorkload,
+        modelId: "unknown-model",
+      }),
+    ).toThrow("Unknown model ID: unknown-model");
   });
 
   it("rejects negative monthly requests", () => {

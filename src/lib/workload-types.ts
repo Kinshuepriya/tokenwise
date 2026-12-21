@@ -1,4 +1,6 @@
 
+import { getModelById } from "./pricing-catalog";
+
 export type TaskCategory =
   | "classification"
   | "summarisation"
@@ -14,6 +16,7 @@ export type TaskComplexity =
 export interface WorkloadLine {
   id: string;
   name: string;
+  modelId: string;
 
   taskCategory: TaskCategory;
   complexity: TaskComplexity;
@@ -59,6 +62,10 @@ export function validateWorkloadLine(line: WorkloadLine): void {
 
   if (!line.name.trim()) {
     throw new Error("Workload name cannot be empty.");
+  }
+
+  if (!getModelById(line.modelId)) {
+    throw new Error(`Unknown model ID: ${line.modelId}`);
   }
 
   if (!TASK_CATEGORIES.includes(line.taskCategory)) {
