@@ -1,4 +1,4 @@
-import { calculateCost } from "./cost-engine";
+import { calculateCost, calculateBatchCost } from "./cost-engine";
 import { getModelById } from "./pricing-catalog";
 import {
   validateWorkloadPortfolio,
@@ -58,7 +58,6 @@ function calculateLineCost(
     `Monthly output tokens for "${workload.name}"`,
   );
 
-  // Cached input tokens are rounded to the nearest whole token.
   const monthlyCachedInputTokens = Math.round(
     monthlyInputTokens * (workload.cachedInputPercentage / 100),
   );
@@ -69,17 +68,65 @@ function calculateLineCost(
     );
   }
 
-  const monthlyCost = calculateCost(
-    monthlyInputTokens,
-    monthlyOutputTokens,
-    model,
-    monthlyCachedInputTokens,
-  );
+  let monthlyCost: number;
+
+  if (workload.batchEligiblePercentage === 0) {
+    monthlyCost = calculateCost(
+      monthlyInputTokens,
+      monthlyOutputTokens,
+      model,
+      monthlyCachedInputTokens,
+    );
+  } else {
+    if (
+      model.batchInputPrice === undefined ||
+      model.batchOutputPrice === undefined
+    ) {
+      throw new Error(
+        `Model "${model.name}" does not support batch pricing.`,
+      );
+    }
+
+    // Estimate the eligible share proportionally.
+    const batchInputTokens = Math.round(
+      monthlyInputTokens * (workload.batchEligiblePercentage / 100),
+    );
+
+    const batchOutputTokens = Math.round(
+      monthlyOutputTokens * (workload.batchEligiblePercentage / 100),
+    );
+
+    // Split cached tokens proportionally across standard and batch usage.
+    const batchCachedInputTokens = Math.round(
+      batchInputTokens * (workload.cachedInputPercentage / 100),
+    );
+
+    const standardInputTokens = monthlyInputTokens - batchInputTokens;
+    const standardOutputTokens = monthlyOutputTokens - batchOutputTokens;
+    const standardCachedInputTokens =
+      monthlyCachedInputTokens - batchCachedInputTokens;
+
+    const standardCost = calculateCost(
+      standardInputTokens,
+      standardOutputTokens,
+      model,
+      standardCachedInputTokens,
+    );
+
+    const batchCost = calculateBatchCost(
+      batchInputTokens,
+      batchOutputTokens,
+      model,
+      batchCachedInputTokens,
+    );
+
+    monthlyCost = standardCost + batchCost;
+  }
 
   const annualCost = monthlyCost * 12;
 
-  if (!Number.isFinite(annualCost)) {
-    throw new Error(`Annual cost for "${workload.name}" is not finite.`);
+  if (!Number.isFinite(monthlyCost) || !Number.isFinite(annualCost)) {
+    throw new Error(`Cost for "${workload.name}" is not finite.`);
   }
 
   return {

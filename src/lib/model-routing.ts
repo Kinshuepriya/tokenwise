@@ -1,6 +1,6 @@
 
 import type { CatalogWorkload } from "./catalog-costing";
-import { calculateCatalogCost } from "./catalog-costing";
+import { calculateCatalogCostWithBatch } from "./catalog-costing";
 import {
   hasDocumentedTaskSupport,
 } from "./model-capabilities";
@@ -21,6 +21,7 @@ export interface RoutingRequest {
   complexity: TaskComplexity;
   eligibleModelIds: string[];
   maxMonthlyCost?: number;
+  batchEligiblePercentage?: number;
 }
 
 export interface RoutingResult {
@@ -94,6 +95,17 @@ export function routeWorkload(
     request.complexity,
   );
 
+  const batchEligiblePercentage = request.batchEligiblePercentage ?? 0;
+  if (
+    !Number.isFinite(batchEligiblePercentage) ||
+    batchEligiblePercentage < 0 ||
+    batchEligiblePercentage > 100
+  ) {
+    throw new Error(
+      "Invalid batch eligibility: batchEligiblePercentage must be a finite number between 0 and 100.",
+    );
+  }
+
   if (
     request.maxMonthlyCost !== undefined &&
     (!Number.isFinite(request.maxMonthlyCost) ||
@@ -162,6 +174,8 @@ export function routeWorkload(
   let excludedForBudget = 0;
   let excludedWithoutCachedPricing = 0;
   let excludedWithoutTaskEvidence = 0;
+  let excludedWithoutBatchPricing = 0;
+  let excludedWithoutBatchCachedPricing = 0;
 
   for (const model of pricingCatalog) {
     if (!eligibleIds.has(model.id)) {
@@ -190,11 +204,32 @@ export function routeWorkload(
       continue;
     }
 
-    const monthlyCost = calculateCatalogCost(
+    if (
+      batchEligiblePercentage > 0 &&
+      (model.batchInputPrice === undefined ||
+        model.batchOutputPrice === undefined)
+    ) {
+      excludedWithoutBatchPricing++;
+      excludedModelIds.push(model.id);
+      continue;
+    }
+
+    if (
+      batchEligiblePercentage > 0 &&
+      cachedInputTokens > 0 &&
+      model.batchCachedInputPrice === undefined
+    ) {
+      excludedWithoutBatchCachedPricing++;
+      excludedModelIds.push(model.id);
+      continue;
+    }
+
+    const monthlyCost = calculateCatalogCostWithBatch(
       model.id,
       request.workload.monthlyInputTokens,
       request.workload.monthlyOutputTokens,
       cachedInputTokens,
+      batchEligiblePercentage,
     );
 
     consideredModelIds.push(model.id);
@@ -232,12 +267,21 @@ export function routeWorkload(
       excludedModelIds,
       explanation:
         `${selected.modelName} (${selected.modelId}) was selected as the lowest-cost model with documented support for ${request.taskCategory}, compatible cached-input pricing, and compliance with the supplied budget.` +
+        (batchEligiblePercentage > 0
+          ? ` Batch-eligible usage was priced at ${batchEligiblePercentage}% using compatible batch pricing.`
+          : "") +
         ` Complexity is recorded as ${request.complexity}, but model suitability for this complexity level has not been benchmarked.` +
         (excludedWithoutTaskEvidence > 0
           ? ` ${excludedWithoutTaskEvidence} model(s) were excluded because documented evidence for ${request.taskCategory} was not available.`
           : "") +
         (excludedWithoutCachedPricing > 0
           ? ` ${excludedWithoutCachedPricing} model(s) were excluded because cached-input pricing is unsupported.`
+          : "") +
+        (excludedWithoutBatchPricing > 0
+          ? ` ${excludedWithoutBatchPricing} model(s) were excluded because batch input and output pricing is unsupported.`
+          : "") +
+        (excludedWithoutBatchCachedPricing > 0
+          ? ` ${excludedWithoutBatchCachedPricing} model(s) were excluded because batch cached-input pricing is unsupported.`
           : "") +
         (excludedForBudget > 0
           ? ` ${excludedForBudget} model(s) exceeded the monthly budget.`
@@ -256,6 +300,18 @@ export function routeWorkload(
   if (excludedWithoutCachedPricing > 0) {
     reasons.push(
       `${excludedWithoutCachedPricing} eligible model(s) lacked cached-input pricing`,
+    );
+  }
+
+  if (excludedWithoutBatchPricing > 0) {
+    reasons.push(
+      `${excludedWithoutBatchPricing} eligible model(s) lacked batch input and output pricing`,
+    );
+  }
+
+  if (excludedWithoutBatchCachedPricing > 0) {
+    reasons.push(
+      `${excludedWithoutBatchCachedPricing} eligible model(s) lacked batch cached-input pricing`,
     );
   }
 

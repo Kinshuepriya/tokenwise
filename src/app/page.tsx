@@ -1,11 +1,11 @@
 
 import Link from "next/link";
-import WorkloadAnalyzer from "@/components/WorkloadAnalyzer";
+import PortfolioAnalyzer from "@/components/PortfolioAnalyzer";
 
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#09090f] text-white">
-      <nav className="flex items-center justify-between px-8 py-6 border-b border-white/10">
+      <nav className="flex items-center justify-between border-b border-white/10 px-8 py-6">
         <h1 className="text-2xl font-bold tracking-tight">
           Token<span className="text-violet-400">Wise</span>
         </h1>
@@ -50,7 +50,10 @@ export default function Home() {
           Analyze Your AI Costs →
         </a>
 
-        <div className="mt-20 grid w-full grid-cols-1 gap-5 text-left md:grid-cols-3">
+        <div
+          id="how-it-works"
+          className="mt-20 grid w-full grid-cols-1 gap-5 text-left md:grid-cols-3"
+        >
           {[
             {
               title: "Analyze",
@@ -82,17 +85,18 @@ export default function Home() {
 
       <section
         id="analyze"
-        className="mx-auto max-w-4xl px-6 py-20 text-center"
+        className="mx-auto max-w-5xl px-6 py-20 text-center"
       >
         <h2 className="text-3xl font-bold">
-          Understand your AI spending.
+          Analyze Your Entire AI Portfolio
         </h2>
-        <p className="mt-4 text-gray-400">
-          Tell us about your LLM workload. We&apos;ll help identify
-          optimization opportunities.
+
+        <p className="mt-4 mb-8 text-gray-400">
+          Add multiple AI workloads, compare their costs, and estimate
+          your total monthly and annual infrastructure spending.
         </p>
 
-        <WorkloadAnalyzer />
+        <PortfolioAnalyzer />
       </section>
 
       <footer className="border-t border-white/10 px-8 py-8 text-center text-sm text-gray-500">

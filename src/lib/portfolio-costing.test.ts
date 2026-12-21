@@ -1,3 +1,4 @@
+
 import { describe, it, expect } from "vitest";
 import { calculatePortfolioCost } from "./portfolio-costing";
 import type { WorkloadPortfolio } from "./workload-types";
@@ -114,5 +115,50 @@ describe("calculatePortfolioCost", () => {
     expect(() =>
       calculatePortfolioCost({ workloads: [] }),
     ).toThrow("Portfolio must contain at least one workload.");
+  });
+
+  it("uses standard pricing when 0% of requests are batch eligible", () => {
+    const result = calculatePortfolioCost({
+      workloads: [
+        { ...portfolio.workloads[0], batchEligiblePercentage: 0 },
+      ],
+    });
+
+    expect(result.lines[0].monthlyCost).toBeCloseTo(6.62);
+  });
+
+  it("uses batch pricing when 100% of requests are batch eligible", () => {
+    const result = calculatePortfolioCost({
+      workloads: [
+        { ...portfolio.workloads[0], batchEligiblePercentage: 100 },
+      ],
+    });
+
+    expect(result.lines[0].monthlyCost).toBeCloseTo(3.31);
+  });
+
+  it("blends standard and batch pricing for partially eligible workloads", () => {
+    const result = calculatePortfolioCost({
+      workloads: [
+        { ...portfolio.workloads[0], batchEligiblePercentage: 50 },
+      ],
+    });
+
+    expect(result.lines[0].monthlyCost).toBeCloseTo(4.965);
+  });
+
+  it("rejects batch processing when the selected model has no batch pricing", () => {
+    const invalidPortfolio: WorkloadPortfolio = {
+      workloads: [
+        {
+          ...portfolio.workloads[1],
+          batchEligiblePercentage: 50,
+        },
+      ],
+    };
+
+    expect(() => calculatePortfolioCost(invalidPortfolio)).toThrow(
+      'Model "Mistral Small 4" does not support batch pricing.',
+    );
   });
 });

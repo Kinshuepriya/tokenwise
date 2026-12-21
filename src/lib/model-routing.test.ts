@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogWorkload } from "./catalog-costing";
 import { routeWorkload, type RoutingRequest } from "./model-routing";
+import { pricingCatalog } from "./pricing-catalog";
 
 const baseWorkload: CatalogWorkload = {
   modelId: "gpt-6.2-sol",
@@ -37,6 +38,108 @@ describe("Model routing", () => {
     expect(result.selectedModelName).toBe("Mistral Small 4");
     expect(result.estimatedMonthlyCost).toBe(0.75);
   });
+
+  it("defaults omitted batch eligibility to the same result as 0%", () => {
+    expect(route()).toEqual(route({ batchEligiblePercentage: 0 }));
+  });
+
+  it("preserves existing routing results at 0% batch eligibility", () => {
+    const request = {
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4", "mistral-small-4"],
+    };
+
+    expect(route({ ...request, batchEligiblePercentage: 0 })).toEqual(
+      route(request)
+    );
+  });
+
+  it("selects the cheapest compatible model using 100% batch pricing", () => {
+    const result = route({
+      eligibleModelIds: [
+        "gpt-6.2-sol",
+        "claude-sonnet-5-5",
+        "mistral-small-4",
+      ],
+      batchEligiblePercentage: 100,
+    });
+
+    expect(result.status).toBe("routed");
+    expect(result.selectedModelId).toBe("gpt-6.2-sol");
+    expect(result.estimatedMonthlyCost).toBe(6);
+    expect(result.consideredModelIds).toEqual([
+      "gpt-6.2-sol",
+      "claude-sonnet-5-5",
+    ]);
+    expect(result.excludedModelIds).toEqual(["mistral-small-4"]);
+  });
+
+  it("uses blended standard and batch pricing at 50% eligibility", () => {
+    const result = route({
+      eligibleModelIds: ["gpt-6.2-sol"],
+      batchEligiblePercentage: 50,
+    });
+
+    expect(result.status).toBe("routed");
+    expect(result.estimatedMonthlyCost).toBe(9);
+  });
+
+  it("excludes models without batch input and output pricing", () => {
+    const result = route({
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-small-4"],
+      batchEligiblePercentage: 50,
+    });
+
+    expect(result.selectedModelId).toBe("gpt-6.2-sol");
+    expect(result.excludedModelIds).toEqual(["mistral-small-4"]);
+    expect(result.explanation).toContain(
+      "1 model(s) were excluded because batch input and output pricing is unsupported."
+    );
+  });
+
+  it("explains missing batch pricing when no model matches", () => {
+    const result = route({
+      eligibleModelIds: ["mistral-small-4"],
+      batchEligiblePercentage: 50,
+    });
+
+    expect(result.status).toBe("no_match");
+    expect(result.explanation).toContain(
+      "1 eligible model(s) lacked batch input and output pricing"
+    );
+  });
+
+  it("requires batch cached-input pricing for cached workloads", () => {
+    const model = pricingCatalog.find(({ id }) => id === "gpt-6.2-sol");
+    expect(model).toBeDefined();
+    if (!model) return;
+
+    const originalBatchCachedPrice = model.batchCachedInputPrice;
+    model.batchCachedInputPrice = undefined;
+    try {
+      const result = route({
+        workload: { ...baseWorkload, monthlyCachedInputTokens: 200_000 },
+        eligibleModelIds: [model.id],
+        batchEligiblePercentage: 100,
+      });
+
+      expect(result.status).toBe("no_match");
+      expect(result.excludedModelIds).toEqual([model.id]);
+      expect(result.explanation).toContain(
+        "1 eligible model(s) lacked batch cached-input pricing"
+      );
+    } finally {
+      model.batchCachedInputPrice = originalBatchCachedPrice;
+    }
+  });
+
+  it.each([-1, 101, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects invalid batch eligibility %s",
+    (percentage) => {
+      expect(() => route({ batchEligiblePercentage: percentage })).toThrow(
+        "Invalid batch eligibility: batchEligiblePercentage must be a finite number between 0 and 100."
+      );
+    }
+  );
 
   it("excludes more expensive eligible models", () => {
     const result = route({
