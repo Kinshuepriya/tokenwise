@@ -31,3 +31,11 @@ model SharedReport {
   @@index([expiresAt])
   @@index([createdAt])
 }
+
+model LeadRateLimit {
+  bucketKey       String   @id @db.Char(64)
+  windowStartedAt DateTime @db.Timestamptz(3)
+  requestCount    Int
+
+  @@index([windowStartedAt])
+}

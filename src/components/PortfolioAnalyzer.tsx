@@ -2,7 +2,7 @@
 "use client";
 
 import WorkloadIntake from "@/components/WorkloadIntake";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   optimizePortfolio,
   type OptimizationResult,
@@ -34,6 +34,34 @@ const complexities: TaskComplexity[] = ["low", "medium", "high"];
 
 const ILLUSTRATIVE_COMMITMENT_DISCOUNT = 0.2;
 
+type ReportApiResponse = {
+  success: true;
+  shareToken: string;
+  shareUrl: string;
+};
+
+type LeadApiResponse = { success: true };
+
+function isReportApiResponse(value: unknown): value is ReportApiResponse {
+  if (typeof value !== "object" || value === null) return false;
+  const response = value as Record<string, unknown>;
+  return (
+    response.success === true &&
+    typeof response.shareToken === "string" &&
+    response.shareToken.length > 0 &&
+    typeof response.shareUrl === "string" &&
+    response.shareUrl.length > 0
+  );
+}
+
+function isLeadApiResponse(value: unknown): value is LeadApiResponse {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as Record<string, unknown>).success === true
+  );
+}
+
 function createWorkload(id: string, name: string): WorkloadLine {
   return {
     id,
@@ -60,6 +88,30 @@ export default function PortfolioAnalyzer() {
   const [includeCommittedCapacity, setIncludeCommittedCapacity] =
     useState(false);
 
+  const [shareToken, setShareToken] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+  const [reportStatus, setReportStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [reportFeedback, setReportFeedback] = useState("");
+  const [leadName, setLeadName] = useState("");
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadConsent, setLeadConsent] = useState(false);
+  const [leadStatus, setLeadStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [leadFeedback, setLeadFeedback] = useState("");
+  const requestSequence = useRef(0);
+  const leadRequestPending = useRef(false);
+
+  function clearAnalysisForInputChange() {
+    requestSequence.current += 1;
+    setResult(null);
+    setError("");
+    setShareToken("");
+    setShareUrl("");
+    setReportStatus("idle");
+    setReportFeedback("");
+    setLeadStatus((current) => current === "submitting" ? current : "idle");
+    setLeadFeedback("");
+  }
+
   function updateWorkload(id: string, updates: Partial<WorkloadLine>) {
     setWorkloads((previous) =>
       previous.map((workload) =>
@@ -67,8 +119,7 @@ export default function PortfolioAnalyzer() {
       ),
     );
 
-    setResult(null);
-    setError("");
+    clearAnalysisForInputChange();
   }
 
   function addWorkload() {
@@ -80,8 +131,7 @@ export default function PortfolioAnalyzer() {
       ),
     ]);
 
-    setResult(null);
-    setError("");
+    clearAnalysisForInputChange();
   }
 
   function addExtractedWorkload(
@@ -105,8 +155,7 @@ export default function PortfolioAnalyzer() {
 
     setWorkloads((previous) => [...previous, newWorkload]);
 
-    setResult(null);
-    setError("");
+    clearAnalysisForInputChange();
   }
 
   function removeWorkload(id: string) {
@@ -114,13 +163,13 @@ export default function PortfolioAnalyzer() {
       previous.filter((workload) => workload.id !== id),
     );
 
-    setResult(null);
-    setError("");
+    clearAnalysisForInputChange();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    clearAnalysisForInputChange();
 
     try {
       const optimizationResult = optimizePortfolio(
@@ -132,6 +181,44 @@ export default function PortfolioAnalyzer() {
       );
 
       setResult(optimizationResult);
+      setReportStatus("saving");
+      setReportFeedback("Saving a shareable report…");
+      const requestId = requestSequence.current;
+
+      try {
+        const response = await fetch("/api/reports", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            workloads,
+            includeCommittedCapacityScenario: includeCommittedCapacity,
+          }),
+        });
+        let payload: unknown;
+        try {
+          payload = await response.json();
+        } catch {
+          throw new Error("The report service returned an invalid response.");
+        }
+
+        if (!response.ok || !isReportApiResponse(payload)) {
+          throw new Error("Unable to create a shareable report right now.");
+        }
+
+        if (requestSequence.current === requestId) {
+          setShareToken(payload.shareToken);
+          setShareUrl(payload.shareUrl);
+          setReportStatus("saved");
+          setReportFeedback("Your shareable report is ready.");
+        }
+      } catch {
+        if (requestSequence.current === requestId) {
+          setShareToken("");
+          setShareUrl("");
+          setReportStatus("error");
+          setReportFeedback("Results are ready, but a shareable report could not be saved. You can still use the results below.");
+        }
+      }
     } catch (err) {
       setResult(null);
 
@@ -140,6 +227,68 @@ export default function PortfolioAnalyzer() {
           ? err.message
           : "Unable to optimize portfolio costs.",
       );
+    }
+  }
+
+  async function handleCopyReportLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setReportFeedback("Report link copied to clipboard.");
+    } catch {
+      setReportFeedback("Copying was unavailable. Select and copy the report link above.");
+    }
+  }
+
+  async function handleLeadSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (leadRequestPending.current) return;
+
+    leadRequestPending.current = true;
+    setLeadStatus("submitting");
+    setLeadFeedback("");
+    const requestId = requestSequence.current;
+    const payload = {
+      name: leadName,
+      email: leadEmail,
+      consent: true as const,
+      ...(shareToken ? { shareToken } : {}),
+    };
+
+    try {
+      const response = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      let responseBody: unknown;
+      try {
+        responseBody = await response.json();
+      } catch {
+        throw new Error("The lead service returned an invalid response.");
+      }
+
+      if (!response.ok || !isLeadApiResponse(responseBody)) {
+        throw new Error("Unable to save your contact details. Please try again.");
+      }
+
+      if (requestSequence.current === requestId) {
+        setLeadStatus("success");
+        setLeadFeedback("Your contact details and consent have been saved.");
+      }
+    } catch (submitError) {
+      if (requestSequence.current === requestId) {
+        setLeadStatus("error");
+        setLeadFeedback(
+          submitError instanceof Error && submitError.message.includes("invalid response")
+            ? "We couldn’t confirm your request. Please try again."
+            : "We couldn’t save your contact details. Please try again later.",
+        );
+      }
+    } finally {
+      leadRequestPending.current = false;
+      if (requestSequence.current !== requestId) {
+        setLeadStatus((current) => current === "submitting" ? "idle" : current);
+      }
     }
   }
 
@@ -315,8 +464,7 @@ export default function PortfolioAnalyzer() {
               checked={includeCommittedCapacity}
               onChange={(event) => {
                 setIncludeCommittedCapacity(event.target.checked);
-                setResult(null);
-                setError("");
+                clearAnalysisForInputChange();
               }}
               className="mt-1 h-4 w-4 accent-violet-500"
             />
@@ -346,9 +494,10 @@ export default function PortfolioAnalyzer() {
 
           <button
             type="submit"
+            disabled={reportStatus === "saving"}
             className="rounded-lg bg-violet-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
           >
-            Optimize portfolio
+            {reportStatus === "saving" ? "Saving report…" : "Optimize portfolio"}
           </button>
         </div>
       </form>
@@ -532,6 +681,131 @@ export default function PortfolioAnalyzer() {
               ? "shown as an illustrative 20% discount scenario, not a verified provider offer."
               : "excluded unless explicitly enabled as a separate scenario."}
           </p>
+
+          <section className="mt-7 rounded-xl border border-violet-400/20 bg-violet-400/[0.04] p-5">
+            <h4 className="font-semibold text-white">Share this report</h4>
+            <p className="mt-1 text-sm text-gray-400">
+              Save a shareable link to these results. Your optimization results stay available if saving the link fails.
+            </p>
+
+            {reportStatus === "saving" && (
+              <p role="status" className="mt-4 text-sm text-violet-200">
+                {reportFeedback}
+              </p>
+            )}
+
+            {reportStatus === "saved" && (
+              <div className="mt-4">
+                <label htmlFor="shared-report-link" className="mb-2 block text-sm text-gray-300">
+                  Shareable report link
+                </label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <input
+                    id="shared-report-link"
+                    type="url"
+                    readOnly
+                    value={shareUrl}
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyReportLink}
+                    className="shrink-0 rounded-lg border border-violet-400/40 px-5 py-3 text-sm font-medium text-violet-200 transition hover:bg-violet-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300"
+                  >
+                    Copy link
+                  </button>
+                </div>
+                <p role="status" className="mt-3 text-sm text-emerald-300">
+                  {reportFeedback}
+                </p>
+              </div>
+            )}
+
+            {reportStatus === "error" && (
+              <p role="alert" className="mt-4 text-sm text-amber-300">
+                {reportFeedback}
+              </p>
+            )}
+          </section>
+
+          <section className="mt-5 rounded-xl border border-white/10 bg-black/20 p-5">
+            <h4 className="font-semibold text-white">Optional: stay in touch</h4>
+            <p className="mt-1 text-sm text-gray-400">
+              Share your contact details if you would like Meterline to follow up about these results.
+            </p>
+
+            <form onSubmit={handleLeadSubmit} className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Name (optional)">
+                  <input
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    maxLength={120}
+                    value={leadName}
+                    onChange={(event) => {
+                      setLeadName(event.target.value);
+                      setLeadStatus((current) => current === "submitting" ? current : "idle");
+                      setLeadFeedback("");
+                    }}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Email">
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    value={leadEmail}
+                    onChange={(event) => {
+                      setLeadEmail(event.target.value);
+                      setLeadStatus((current) => current === "submitting" ? current : "idle");
+                      setLeadFeedback("");
+                    }}
+                    className={inputClass}
+                    required
+                  />
+                </Field>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3 text-sm text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={leadConsent}
+                  onChange={(event) => {
+                    setLeadConsent(event.target.checked);
+                    setLeadStatus((current) => current === "submitting" ? current : "idle");
+                    setLeadFeedback("");
+                  }}
+                  className="mt-1 h-4 w-4 accent-violet-500"
+                  required
+                />
+                <span>
+                  I agree to be contacted by Meterline about my AI cost optimization results.
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={!leadConsent || leadStatus === "submitting" || reportStatus === "saving"}
+                className="rounded-lg bg-violet-600 px-5 py-3 text-sm font-medium text-white transition hover:bg-violet-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {leadStatus === "submitting" ? "Saving…" : "Save contact details"}
+              </button>
+
+              {leadStatus === "success" && (
+                <p role="status" className="text-sm text-emerald-300">
+                  {leadFeedback}
+                </p>
+              )}
+              {leadStatus === "error" && (
+                <p role="alert" className="text-sm text-red-300">
+                  {leadFeedback}
+                </p>
+              )}
+            </form>
+          </section>
         </section>
       )}
     </div>
