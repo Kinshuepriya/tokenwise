@@ -1,5 +1,7 @@
+
 "use client";
 
+import WorkloadIntake from "@/components/WorkloadIntake";
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { CatalogWorkload } from "@/lib/catalog-costing";
 import {
@@ -93,6 +95,33 @@ export default function PortfolioAnalyzer() {
     setError("");
   }
 
+  // Adds a workload extracted by Gemini to the existing portfolio.
+  function addExtractedWorkload(
+    extracted: Pick<
+      WorkloadLine,
+      | "name"
+      | "taskCategory"
+      | "complexity"
+      | "monthlyRequests"
+      | "averageInputTokens"
+      | "averageOutputTokens"
+    >,
+  ) {
+    const newWorkload: WorkloadLine = {
+      id: crypto.randomUUID(),
+      modelId: pricingCatalog[0]?.id ?? "",
+      cachedInputPercentage: 0,
+      batchEligiblePercentage: 0,
+      ...extracted,
+    };
+
+    setWorkloads((previous) => [...previous, newWorkload]);
+
+    setResult(null);
+    setRecommendations(null);
+    setError("");
+  }
+
   function removeWorkload(id: string) {
     setWorkloads((previous) =>
       previous.filter((workload) => workload.id !== id),
@@ -109,20 +138,25 @@ export default function PortfolioAnalyzer() {
 
     try {
       const portfolioResult = calculatePortfolioCost({ workloads });
+
       const workloadRecommendations = workloads.map((workload) => {
         const monthlyInputTokens =
           workload.monthlyRequests * workload.averageInputTokens;
+
         const monthlyOutputTokens =
           workload.monthlyRequests * workload.averageOutputTokens;
+
         const monthlyCachedInputTokens = Math.round(
           monthlyInputTokens * (workload.cachedInputPercentage / 100),
         );
+
         const catalogWorkload: CatalogWorkload = {
           modelId: workload.modelId,
           monthlyInputTokens,
           monthlyOutputTokens,
           monthlyCachedInputTokens,
         };
+
         const routingResult = routeWorkload({
           workload: catalogWorkload,
           taskCategory: workload.taskCategory,
@@ -130,12 +164,15 @@ export default function PortfolioAnalyzer() {
           batchEligiblePercentage: workload.batchEligiblePercentage,
           eligibleModelIds: pricingCatalog.map((model) => model.id),
         });
+
         const currentCost = portfolioResult.lines.find(
           (line) => line.workloadId === workload.id,
         );
 
         if (!currentCost) {
-          throw new Error(`Missing calculated cost for workload: ${workload.id}`);
+          throw new Error(
+            `Missing calculated cost for workload: ${workload.id}`,
+          );
         }
 
         return {
@@ -150,6 +187,7 @@ export default function PortfolioAnalyzer() {
     } catch (err) {
       setResult(null);
       setRecommendations(null);
+
       setError(
         err instanceof Error
           ? err.message
@@ -164,12 +202,17 @@ export default function PortfolioAnalyzer() {
         <h2 className="text-2xl font-semibold text-white">
           Portfolio Cost Analyzer
         </h2>
+
         <p className="mt-2 text-sm text-gray-400">
           Add multiple AI workloads and calculate their combined monthly
           and annual costs.
         </p>
       </div>
 
+      {/* Gemini-powered natural-language workload intake */}
+      <WorkloadIntake onAddWorkload={addExtractedWorkload} />
+
+      {/* Existing manual workload portfolio form */}
       <form onSubmit={handleSubmit} className="space-y-6">
         {workloads.map((workload, index) => (
           <section
@@ -361,6 +404,7 @@ export default function PortfolioAnalyzer() {
               label="Total monthly cost"
               value={currencyFormatter.format(result.totalMonthlyCost)}
             />
+
             <ResultCard
               label="Total annual cost"
               value={currencyFormatter.format(result.totalAnnualCost)}
@@ -376,7 +420,9 @@ export default function PortfolioAnalyzer() {
               const recommendation = recommendations?.find(
                 (item) => item.workloadId === line.workloadId,
               );
+
               const routingResult = recommendation?.routingResult;
+
               const monthlySavings =
                 recommendation &&
                 routingResult?.status === "routed" &&
@@ -395,22 +441,35 @@ export default function PortfolioAnalyzer() {
                       <p className="font-medium text-white">
                         {line.workloadName}
                       </p>
+
                       <p className="mt-1 text-sm text-gray-400">
                         {line.modelName}
                       </p>
                     </div>
+
                     <p className="font-semibold text-violet-300">
                       {currencyFormatter.format(line.monthlyCost)} / month
                     </p>
                   </div>
+
                   <div className="mt-3 grid gap-2 text-sm text-gray-400 sm:grid-cols-3">
-                    <p>Input: {line.monthlyInputTokens.toLocaleString()}</p>
-                    <p>Cached: {line.monthlyCachedInputTokens.toLocaleString()}</p>
-                    <p>Output: {line.monthlyOutputTokens.toLocaleString()}</p>
+                    <p>
+                      Input: {line.monthlyInputTokens.toLocaleString()}
+                    </p>
+
+                    <p>
+                      Cached: {line.monthlyCachedInputTokens.toLocaleString()}
+                    </p>
+
+                    <p>
+                      Output: {line.monthlyOutputTokens.toLocaleString()}
+                    </p>
                   </div>
+
                   <p className="mt-2 text-sm text-gray-400">
                     Annual cost: {currencyFormatter.format(line.annualCost)}
                   </p>
+
                   {routingResult && (
                     <div className="mt-4 border-t border-white/10 pt-4">
                       {routingResult.status === "routed" &&
@@ -418,26 +477,47 @@ export default function PortfolioAnalyzer() {
                       routingResult.estimatedMonthlyCost !== null ? (
                         <>
                           <p className="font-medium text-violet-300">
-                            Recommended model: {routingResult.selectedModelName}
+                            Recommended model:{" "}
+                            {routingResult.selectedModelName}
                           </p>
+
                           <p className="mt-1 text-sm text-gray-300">
-                            Estimated cost: {currencyFormatter.format(routingResult.estimatedMonthlyCost)} / month · {currencyFormatter.format(routingResult.estimatedMonthlyCost * 12)} / year
+                            Estimated cost:{" "}
+                            {currencyFormatter.format(
+                              routingResult.estimatedMonthlyCost,
+                            )}{" "}
+                            / month ·{" "}
+                            {currencyFormatter.format(
+                              routingResult.estimatedMonthlyCost * 12,
+                            )}{" "}
+                            / year
                           </p>
+
                           {monthlySavings !== null && monthlySavings > 0 ? (
                             <p className="mt-1 text-sm text-emerald-300">
-                              Estimated savings: {currencyFormatter.format(monthlySavings)} / month · {currencyFormatter.format(monthlySavings * 12)} / year
+                              Estimated savings:{" "}
+                              {currencyFormatter.format(monthlySavings)} /
+                              month ·{" "}
+                              {currencyFormatter.format(monthlySavings * 12)} /
+                              year
                             </p>
                           ) : (
                             <p className="mt-1 text-sm text-gray-400">
-                              The recommended model is not cheaper than the currently selected model.
+                              The recommended model is not cheaper than the
+                              currently selected model.
                             </p>
                           )}
                         </>
                       ) : (
-                        <p className="text-sm text-gray-300">{routingResult.explanation}</p>
+                        <p className="text-sm text-gray-300">
+                          {routingResult.explanation}
+                        </p>
                       )}
+
                       <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                        Recommendations require documented task-support evidence. Task complexity is recorded but has not been benchmarked.
+                        Recommendations require documented task-support
+                        evidence. Task complexity is recorded but has not been
+                        benchmarked.
                       </p>
                     </div>
                   )}
@@ -447,7 +527,13 @@ export default function PortfolioAnalyzer() {
           </div>
 
           <p className="mt-5 text-xs leading-relaxed text-gray-500">
-            These are baseline estimates using the selected models' catalogue pricing. Cached input pricing is applied where supported, and batch pricing is included where supported. Recommendations are limited to models with documented task-support evidence. Task complexity is recorded but has not been benchmarked. Savings represent estimated pricing differences only. Equivalent output quality and performance have not been independently benchmarked.
+            These are baseline estimates using the selected models' catalogue
+            pricing. Cached input pricing is applied where supported, and
+            batch pricing is included where supported. Recommendations are
+            limited to models with documented task-support evidence. Task
+            complexity is recorded but has not been benchmarked. Savings
+            represent estimated pricing differences only. Equivalent output
+            quality and performance have not been independently benchmarked.
           </p>
         </section>
       )}
@@ -507,6 +593,7 @@ function ResultCard({
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <p className="text-sm text-gray-400">{label}</p>
+
       <p className="mt-2 text-2xl font-semibold text-violet-300">
         {value}
       </p>
