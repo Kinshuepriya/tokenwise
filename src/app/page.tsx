@@ -1,107 +1,193 @@
 
+import type { Metadata } from "next";
 import Link from "next/link";
-import PortfolioAnalyzer from "@/components/PortfolioAnalyzer";
+import WorkspaceShell from "@/components/WorkspaceShell";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "Workspace Overview",
+};
+
+const metrics = [
+  {
+    label: "Workloads Analyzed",
+    value: "—",
+    note: "Your analysis history",
+    icon: "▤",
+  },
+  {
+    label: "Monthly AI Spend",
+    value: "—",
+    note: "Calculated from workloads",
+    icon: "◈",
+  },
+  {
+    label: "Potential Savings",
+    value: "—",
+    note: "Based on model comparisons",
+    icon: "✦",
+  },
+];
+
+const quickActions = [
+  {
+    title: "Analyze a workload",
+    description:
+      "Describe your AI application and let Gemini extract its workload characteristics.",
+    href: "/workspace/new",
+    action: "Start analysis",
+    icon: "✦",
+  },
+  {
+    title: "Explore AI models",
+    description:
+      "Compare supported models, providers and their pricing information.",
+    href: "/models",
+    action: "Explore models",
+    icon: "◈",
+  },
+  {
+    title: "View your workloads",
+    description:
+      "Review previously analyzed workloads and their cost estimates.",
+    href: "/workspace/workloads",
+    action: "View workloads",
+    icon: "▤",
+  },
+];
+
+export default function WorkspacePage() {
   return (
-    <main className="min-h-screen bg-[#09090f] text-white">
-      <nav className="flex items-center justify-between border-b border-white/10 px-8 py-6">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Token<span className="text-violet-400">Wise</span>
-        </h1>
+    <WorkspaceShell>
+      <div className="mx-auto max-w-7xl space-y-10">
+        {/* Welcome */}
+        <section className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <p className="text-sm font-medium tracking-wide text-[#d69ab8]">
+              YOUR INTELLIGENCE HUB
+            </p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">
+              Welcome to your{" "}
+              <span className="bg-gradient-to-r from-[#d69ab8] to-[#a98bd1] bg-clip-text text-transparent">
+                workspace.
+              </span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-[#d0c1d2] md:text-base">
+              Understand your AI workload economics, discover cost-saving
+              opportunities and make informed model decisions.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-8 text-sm text-gray-400">
-          <a href="#how-it-works" className="hover:text-white">
-            How it works
-          </a>
-          <a href="#analyze" className="hover:text-white">
-            Analyze
-          </a>
           <Link
-            href="/dashboard"
-            className="rounded-lg bg-violet-600 px-5 py-2.5 text-white hover:bg-violet-500"
+            href="/workspace/new"
+            className="interactive-glow inline-flex w-fit items-center gap-3 rounded-xl border border-[#d69ab8]/30 bg-gradient-to-r from-[#7b2948] to-[#8056a0] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-purple-950/30 transition hover:-translate-y-1"
           >
-            Dashboard
+            <span>+</span>
+            New Analysis
           </Link>
-        </div>
-      </nav>
+        </section>
 
-      <section className="mx-auto flex max-w-5xl flex-col items-center px-6 py-28 text-center">
-        <div className="mb-8 rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-2 text-sm text-violet-300">
-          Intelligent LLM Cost Optimization
-        </div>
-
-        <h2 className="text-5xl font-bold leading-tight tracking-tight md:text-7xl">
-          Stop Overpaying
-          <br />
-          for <span className="text-violet-400">Intelligence.</span>
-        </h2>
-
-        <p className="mt-8 max-w-2xl text-lg leading-8 text-gray-400">
-          Analyze your AI workloads, discover hidden inefficiencies,
-          and reduce your LLM API spending without compromising
-          performance.
-        </p>
-
-        <a
-          href="#analyze"
-          className="mt-10 rounded-xl bg-violet-600 px-8 py-4 font-semibold hover:bg-violet-500"
-        >
-          Analyze Your AI Costs →
-        </a>
-
-        <div
-          id="how-it-works"
-          className="mt-20 grid w-full grid-cols-1 gap-5 text-left md:grid-cols-3"
-        >
-          {[
-            {
-              title: "Analyze",
-              description: "Understand your current LLM spending and usage.",
-            },
-            {
-              title: "Optimize",
-              description: "Find smarter models and cost-saving strategies.",
-            },
-            {
-              title: "Save",
-              description: "Estimate potential savings across your workloads.",
-            },
-          ].map((item) => (
+        {/* Metrics */}
+        <section className="grid gap-4 md:grid-cols-3">
+          {metrics.map((metric) => (
             <div
-              key={item.title}
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-7"
+              key={metric.label}
+              className="glass-card rounded-2xl p-6"
             >
-              <h3 className="text-xl font-semibold text-violet-300">
-                {item.title}
-              </h3>
-              <p className="mt-3 leading-7 text-gray-400">
-                {item.description}
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[#d0c1d2]">
+                  {metric.label}
+                </p>
+                <span className="text-xl text-[#d69ab8]">
+                  {metric.icon}
+                </span>
+              </div>
+
+              <p className="mt-6 text-3xl font-semibold tracking-tight">
+                {metric.value}
+              </p>
+
+              <p className="mt-2 text-xs text-[#a995ad]">
+                {metric.note}
               </p>
             </div>
           ))}
-        </div>
-      </section>
+        </section>
 
-      <section
-        id="analyze"
-        className="mx-auto max-w-5xl px-6 py-20 text-center"
-      >
-        <h2 className="text-3xl font-bold">
-          Analyze Your Entire AI Portfolio
-        </h2>
+        {/* Quick actions */}
+        <section>
+          <div className="mb-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#d69ab8]">
+              GET STARTED
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold">
+              What would you like to do?
+            </h2>
+          </div>
 
-        <p className="mt-4 mb-8 text-gray-400">
-          Add multiple AI workloads, compare their costs, and estimate
-          your total monthly and annual infrastructure spending.
-        </p>
+          <div className="grid gap-5 lg:grid-cols-3">
+            {quickActions.map((item) => (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="glass-card group rounded-2xl p-6"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d69ab8]/20 bg-gradient-to-br from-[#7b2948]/50 to-[#8056a0]/40 text-2xl text-[#e7b9d2]">
+                  {item.icon}
+                </div>
 
-        <PortfolioAnalyzer />
-      </section>
+                <h3 className="mt-6 text-lg font-semibold transition group-hover:text-[#e7b9d2]">
+                  {item.title}
+                </h3>
 
-      <footer className="border-t border-white/10 px-8 py-8 text-center text-sm text-gray-500">
-        © 2026 TokenWise. Built for smarter AI economics.
-      </footer>
-    </main>
+                <p className="mt-3 min-h-14 text-sm leading-6 text-[#d0c1d2]">
+                  {item.description}
+                </p>
+
+                <p className="mt-6 text-sm font-medium text-[#d69ab8]">
+                  {item.action} →
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Recent analyses */}
+        <section className="glass-panel rounded-2xl p-6 md:p-8">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#d69ab8]">
+                ACTIVITY
+              </p>
+              <h2 className="mt-2 text-xl font-semibold">
+                Recent analyses
+              </h2>
+            </div>
+
+            <Link
+              href="/workspace/workloads"
+              className="text-sm text-[#d69ab8] transition hover:text-white"
+            >
+              View all workloads →
+            </Link>
+          </div>
+
+          <div className="mt-8 rounded-xl border border-dashed border-white/15 px-5 py-12 text-center">
+            <div className="text-3xl text-[#8056a0]">◈</div>
+            <p className="mt-4 font-medium text-white">
+              Your analysis history will appear here.
+            </p>
+            <p className="mt-2 text-sm text-[#a995ad]">
+              Start by analyzing your first AI workload.
+            </p>
+            <Link
+              href="/workspace/new"
+              className="mt-5 inline-block rounded-lg border border-[#d69ab8]/30 px-5 py-2.5 text-sm text-[#e7b9d2] transition hover:bg-[#7b2948]/30"
+            >
+              Create first analysis
+            </Link>
+          </div>
+        </section>
+      </div>
+    </WorkspaceShell>
   );
 }
