@@ -159,6 +159,17 @@ describe("Model routing", () => {
     expect(result.taskCategory).toBe("coding");
     expect(result.complexity).toBe("high");
   });
+it("does not imply complexity changes model selection without benchmarks", () => {
+  const low = route({ complexity: "low" });
+  const medium = route({ complexity: "medium" });
+  const high = route({ complexity: "high" });
+
+  expect(low.selectedModelId).toBe(medium.selectedModelId);
+  expect(medium.selectedModelId).toBe(high.selectedModelId);
+
+  expect(low.estimatedMonthlyCost).toBe(medium.estimatedMonthlyCost);
+  expect(medium.estimatedMonthlyCost).toBe(high.estimatedMonthlyCost);
+});
 
   it("respects a maximum monthly cost budget", () => {
     const result = route({
