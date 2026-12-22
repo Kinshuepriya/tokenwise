@@ -1,6 +1,21 @@
+
 import type { CatalogWorkload } from "./catalog-costing";
-import { calculateCatalogCost } from "./catalog-costing";
-import { getModelById, pricingCatalog } from "./pricing-catalog";
+import { calculateCatalogCostWithBatch } from "./catalog-costing";
+import {
+  getModelById,
+  pricingCatalog,
+} from "./pricing-catalog";
+import {
+  hasDocumentedTaskSupport,
+  getCapabilityProfile,
+} from "./model-capabilities";
+import type { TaskCategory } from "./workload-types";
+
+export interface RecommendationOptions {
+  taskCategory: TaskCategory;
+  batchEligiblePercentage?: number;
+  maxMonthlyCost?: number;
+}
 
 export interface ModelRecommendation {
   modelId: string;
@@ -10,36 +25,107 @@ export interface ModelRecommendation {
   monthlySavings: number;
   savingsPercentage: number;
   isCurrentModel: boolean;
+  evidenceSummary: string;
+  sourceUrl: string;
+  verifiedAt: string;
 }
 
 export function recommendModels(
-  workload: CatalogWorkload
+  workload: CatalogWorkload,
+  options: RecommendationOptions
 ): ModelRecommendation[] {
   const currentModel = getModelById(workload.modelId);
+
   if (!currentModel) {
     throw new Error(`Unknown model ID: ${workload.modelId}`);
   }
 
-  const cachedInputTokens = workload.monthlyCachedInputTokens ?? 0;
-  const currentCost = calculateCatalogCost(
+  const batchPercentage = options.batchEligiblePercentage ?? 0;
+  const cachedTokens = workload.monthlyCachedInputTokens ?? 0;
+
+  if (
+    !Number.isFinite(batchPercentage) ||
+    batchPercentage < 0 ||
+    batchPercentage > 100
+  ) {
+    throw new Error(
+      "Batch-eligible percentage must be between 0 and 100."
+    );
+  }
+
+  if (
+    options.maxMonthlyCost !== undefined &&
+    (!Number.isFinite(options.maxMonthlyCost) ||
+      options.maxMonthlyCost < 0)
+  ) {
+    throw new Error("Maximum monthly cost must be non-negative.");
+  }
+
+  const currentProfile = getCapabilityProfile(workload.modelId);
+  const currentEvidence = currentProfile?.capabilities.find(
+    (capability) => capability.task === options.taskCategory
+  );
+
+  if (!currentEvidence) {
+    throw new Error(
+      `The current model has no documented support for task category: ${options.taskCategory}.`
+    );
+  }
+
+  const currentCost = calculateCatalogCostWithBatch(
     workload.modelId,
     workload.monthlyInputTokens,
     workload.monthlyOutputTokens,
-    cachedInputTokens
+    cachedTokens,
+    batchPercentage
   );
 
   const ranked = pricingCatalog
     .map((model, catalogueIndex) => {
-      if (cachedInputTokens > 0 && model.cachedInputPrice === undefined) {
+      if (!hasDocumentedTaskSupport(model.id, options.taskCategory)) {
         return null;
       }
 
-      const monthlyCost = calculateCatalogCost(
+      if (
+        cachedTokens > 0 &&
+        model.cachedInputPrice === undefined
+      ) {
+        return null;
+      }
+
+      if (
+        batchPercentage > 0 &&
+        (
+          model.batchInputPrice === undefined ||
+          model.batchOutputPrice === undefined ||
+          (cachedTokens > 0 &&
+            model.batchCachedInputPrice === undefined)
+        )
+      ) {
+        return null;
+      }
+
+      const evidence = getCapabilityProfile(model.id)?.capabilities.find(
+        (capability) => capability.task === options.taskCategory
+      );
+
+      if (!evidence) return null;
+
+      const monthlyCost = calculateCatalogCostWithBatch(
         model.id,
         workload.monthlyInputTokens,
         workload.monthlyOutputTokens,
-        cachedInputTokens
+        cachedTokens,
+        batchPercentage
       );
+
+      if (
+        options.maxMonthlyCost !== undefined &&
+        monthlyCost > options.maxMonthlyCost
+      ) {
+        return null;
+      }
+
       const monthlySavings = currentCost - monthlyCost;
 
       return {
@@ -51,8 +137,13 @@ export function recommendModels(
           monthlyCost,
           monthlySavings,
           savingsPercentage:
-            currentCost === 0 ? 0 : (monthlySavings / currentCost) * 100,
+            currentCost === 0
+              ? 0
+              : (monthlySavings / currentCost) * 100,
           isCurrentModel: model.id === workload.modelId,
+          evidenceSummary: evidence.evidenceSummary,
+          sourceUrl: evidence.sourceUrl,
+          verifiedAt: getCapabilityProfile(model.id)!.verifiedAt,
         } satisfies ModelRecommendation,
       };
     })
@@ -66,7 +157,8 @@ export function recommendModels(
     )
     .sort(
       (left, right) =>
-        left.recommendation.monthlyCost - right.recommendation.monthlyCost ||
+        left.recommendation.monthlyCost -
+          right.recommendation.monthlyCost ||
         left.catalogueIndex - right.catalogueIndex
     );
 

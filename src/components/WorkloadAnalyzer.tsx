@@ -8,6 +8,8 @@ import {
 } from "@/lib/model-recommendations";
 import { pricingCatalog } from "@/lib/pricing-catalog";
 import type { CostResult } from "@/lib/cost-engine";
+import { hasDocumentedTaskSupport } from "@/lib/model-capabilities";
+import type { TaskCategory } from "@/lib/workload-types";
 
 const initialCurrentModelId = pricingCatalog[0]?.id ?? "";
 const defaultCurrentModel = pricingCatalog.find(
@@ -44,6 +46,7 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
 
 export default function WorkloadAnalyzer() {
   const [modelId, setModelId] = useState(initialCurrentModelId);
+  const [taskCategory, setTaskCategory] = useState<TaskCategory>("coding");
   const [optimizedModelId, setOptimizedModelId] = useState(
     initialOptimizedModelId
   );
@@ -97,6 +100,7 @@ export default function WorkloadAnalyzer() {
   const recommendations = useMemo(() => {
     const hasValidRecommendationInputs =
       currentModel !== undefined &&
+      hasDocumentedTaskSupport(modelId, taskCategory) &&
       inputTokens !== undefined &&
       cachedInputTokens !== undefined &&
       outputTokens !== undefined &&
@@ -111,9 +115,10 @@ export default function WorkloadAnalyzer() {
       monthlyInputTokens: inputTokens,
       monthlyCachedInputTokens: cachedInputTokens,
       monthlyOutputTokens: outputTokens,
-    });
+    }, { taskCategory });
   }, [
     modelId,
+    taskCategory,
     currentModel,
     inputTokens,
     cachedInputTokens,
@@ -160,6 +165,25 @@ export default function WorkloadAnalyzer() {
   return (
     <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-left">
       <form onSubmit={handleSubmit} className="space-y-5">
+        <label className={labelClassName}>
+          Task category
+          <select
+            value={taskCategory}
+            onChange={(event) => {
+              setTaskCategory(event.target.value as TaskCategory);
+              setResult(null);
+              setError("");
+            }}
+            className={inputClassName}
+          >
+            <option value="coding">Coding</option>
+            <option value="reasoning">Reasoning</option>
+            <option value="classification">Classification</option>
+            <option value="summarisation">Summarisation</option>
+            <option value="extraction">Extraction</option>
+          </select>
+        </label>
+
         <div className="grid gap-5 md:grid-cols-2">
           <label className={labelClassName}>
             Current model
@@ -317,7 +341,8 @@ export default function WorkloadAnalyzer() {
         </section>
       )}
 
-      {recommendations && (
+      {(recommendations !== null ||
+        !hasDocumentedTaskSupport(modelId, taskCategory)) && (
         <section
           aria-live="polite"
           className="mt-6 border-t border-white/10 pt-6"
@@ -329,7 +354,12 @@ export default function WorkloadAnalyzer() {
             Cost rankings do not guarantee equivalent model quality or capability.
           </p>
 
-          {alternativeRecommendations?.length ? (
+          {!hasDocumentedTaskSupport(modelId, taskCategory) ? (
+            <p className="mt-4 text-left text-sm text-amber-300">
+              The selected current model has no documented support for this task category.
+              Recommendations cannot be calculated against an unsupported baseline.
+            </p>
+          ) : alternativeRecommendations?.length ? (
             <div className="mt-3 space-y-3">
               {alternativeRecommendations.map((recommendation) => (
                 <RecommendationRow
@@ -369,6 +399,20 @@ function RecommendationRow({
           {currencyFormatter.format(recommendation.monthlyCost)} / month
         </p>
       </div>
+      <p className="mt-3 text-sm text-gray-300">
+        {recommendation.evidenceSummary}
+      </p>
+      <p className="mt-1 text-xs text-gray-500">
+        Capability evidence verified: {recommendation.verifiedAt}
+      </p>
+      <a
+        href={recommendation.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 inline-block text-sm text-violet-300 underline"
+      >
+        View capability documentation
+      </a>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400">
         <span>
           Monthly savings: {currencyFormatter.format(recommendation.monthlySavings)}
