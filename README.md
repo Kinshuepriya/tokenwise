@@ -1,54 +1,119 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TokenWise
 
-## Getting Started
+TokenWise is an AI model cost-analysis and portfolio optimization application. It helps users estimate LLM workload costs, compare eligible models, explore optimization scenarios, and share reports.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Workload analysis with monthly and annual cost estimates.
+- Model comparison using configured pricing and documented capabilities.
+- Portfolio optimization across multiple workloads.
+- Caching and batch-processing optimization where supported.
+- Gemini-powered natural-language workload intake.
+- PostgreSQL-backed report storage and public sharing links.
+- Consent-based lead capture.
+- Database-backed lead-submission rate limiting.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Technology
 
-## Lead capture configuration
+Next.js 16, React 19, TypeScript, Tailwind CSS, Prisma 7, PostgreSQL and Vitest.
 
-The lead-capture endpoint uses the existing PostgreSQL database for an atomic
-limit of 10 requests per 15-minute window. Apply pending migrations before
-deploying with `npx prisma migrate deploy`.
+## Requirements
 
-Configure these server-only environment variables in each deployment:
+- Node.js compatible with the installed Next.js version.
+- npm.
+- PostgreSQL database.
+- Gemini API key for Gemini workload intake.
 
-- `LEAD_RATE_LIMIT_HASH_SECRET`: a randomly generated secret of at least 32
-	characters. It HMAC-hashes rate-limit bucket identifiers so raw IP addresses
-	are never stored. Keep the value consistent across instances and deployments.
-- `LEAD_RATE_LIMIT_IP_HEADER`: the name of a header set and overwritten by the
-	trusted ingress/proxy with one client IP address (for example, a provider's
-	verified client-IP header). Configure the proxy to strip any incoming copy of
-	that header. Do not point this at a header that clients can supply. If unset
-	or invalid, requests share a single global bucket rather than trusting an
-	unverified IP header.
+## Installation
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Clone the repository:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+    git clone https://github.com/Kinshuepriya/tokenwise.git
+    cd tokenwise
+    npm install
 
-## Learn More
+Create your local environment file:
 
-To learn more about Next.js, take a look at the following resources:
+    cp .env.example .env.local
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Configure these variables in `.env.local`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Purpose |
+|---|---|
+| DATABASE_URL | PostgreSQL connection string |
+| APP_URL | Canonical application URL used for report links |
+| GEMINI_API_KEY | Gemini API key |
+| LEAD_RATE_LIMIT_HASH_SECRET | Random secret of at least 32 characters |
+| LEAD_RATE_LIMIT_IP_HEADER | Optional trusted proxy client-IP header |
 
-## Deploy on Vercel
+Never commit `.env.local` or expose credentials.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The IP header must be overwritten by a trusted proxy. If it is unset or invalid, requests share a global rate-limit bucket.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Database setup
+
+Generate the Prisma client:
+
+    npx prisma generate --config prisma7.config.ts
+
+Apply migrations:
+
+    npx prisma migrate deploy --config prisma7.config.ts
+
+## Development
+
+Start the development server:
+
+    npm run dev
+
+Open http://localhost:3000.
+
+## Testing and build
+
+Run tests:
+
+    npm test
+
+Run lint:
+
+    npm run lint
+
+Create a production build:
+
+    npm run build
+
+Start the production server:
+
+    npm run start
+
+## Shared reports and lead capture
+
+Optimization reports are recalculated and stored server-side. Each report receives a unique share token and expires after 30 days.
+
+Public report access is limited to valid, unexpired reports. Lead submissions require explicit consent and are stored in PostgreSQL. The application does not send marketing emails.
+
+Lead capture allows 10 requests per 15-minute rate-limit window per configured bucket.
+
+## Limitations
+
+- Cost estimates depend on configured catalogue pricing. Verify provider pricing before making purchasing decisions.
+- Documented capabilities do not establish equivalent model quality, accuracy or latency.
+- Task complexity is recorded but has not been independently benchmarked.
+- Caching and batch savings are applied only where compatible pricing exists.
+- The committed-capacity scenario uses an illustrative 20% discount, not a verified provider offer.
+
+## Deployment
+
+Before deploying:
+
+1. Configure the environment variables on your hosting provider.
+2. Use a production PostgreSQL database.
+3. Set APP_URL to the deployed HTTPS URL.
+4. Generate a strong LEAD_RATE_LIMIT_HASH_SECRET and keep it consistent across instances.
+5. Configure the optional IP header only behind a trusted proxy.
+6. Apply migrations using `npx prisma migrate deploy --config prisma7.config.ts`.
+7. Build and verify the deployed application.
+
+## License
+
+No license has been specified for this repository.
