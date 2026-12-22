@@ -3,12 +3,10 @@
 
 import WorkloadIntake from "@/components/WorkloadIntake";
 import { useState, type FormEvent, type ReactNode } from "react";
-import type { CatalogWorkload } from "@/lib/catalog-costing";
 import {
-  calculatePortfolioCost,
-  type PortfolioCostResult,
-} from "@/lib/portfolio-costing";
-import { routeWorkload, type RoutingResult } from "@/lib/model-routing";
+  optimizePortfolio,
+  type OptimizationResult,
+} from "@/lib/optimization-engine";
 import type {
   TaskCategory,
   TaskComplexity,
@@ -34,11 +32,7 @@ const taskCategories: TaskCategory[] = [
 
 const complexities: TaskComplexity[] = ["low", "medium", "high"];
 
-interface WorkloadRecommendation {
-  workloadId: string;
-  routingResult: RoutingResult;
-  currentMonthlyCost: number;
-}
+const ILLUSTRATIVE_COMMITMENT_DISCOUNT = 0.2;
 
 function createWorkload(id: string, name: string): WorkloadLine {
   return {
@@ -60,16 +54,13 @@ export default function PortfolioAnalyzer() {
     createWorkload("workload-1", "Customer Support"),
   ]);
 
-  const [result, setResult] = useState<PortfolioCostResult | null>(null);
-  const [recommendations, setRecommendations] = useState<
-    WorkloadRecommendation[] | null
-  >(null);
+  const [result, setResult] = useState<OptimizationResult | null>(null);
   const [error, setError] = useState("");
 
-  function updateWorkload(
-    id: string,
-    updates: Partial<WorkloadLine>,
-  ) {
+  const [includeCommittedCapacity, setIncludeCommittedCapacity] =
+    useState(false);
+
+  function updateWorkload(id: string, updates: Partial<WorkloadLine>) {
     setWorkloads((previous) =>
       previous.map((workload) =>
         workload.id === id ? { ...workload, ...updates } : workload,
@@ -77,7 +68,6 @@ export default function PortfolioAnalyzer() {
     );
 
     setResult(null);
-    setRecommendations(null);
     setError("");
   }
 
@@ -91,11 +81,9 @@ export default function PortfolioAnalyzer() {
     ]);
 
     setResult(null);
-    setRecommendations(null);
     setError("");
   }
 
-  // Adds a workload extracted by Gemini to the existing portfolio.
   function addExtractedWorkload(
     extracted: Pick<
       WorkloadLine,
@@ -118,7 +106,6 @@ export default function PortfolioAnalyzer() {
     setWorkloads((previous) => [...previous, newWorkload]);
 
     setResult(null);
-    setRecommendations(null);
     setError("");
   }
 
@@ -128,7 +115,6 @@ export default function PortfolioAnalyzer() {
     );
 
     setResult(null);
-    setRecommendations(null);
     setError("");
   }
 
@@ -137,61 +123,22 @@ export default function PortfolioAnalyzer() {
     setError("");
 
     try {
-      const portfolioResult = calculatePortfolioCost({ workloads });
+      const optimizationResult = optimizePortfolio(
+        { workloads },
+        {
+          includeCommittedCapacityScenario: includeCommittedCapacity,
+          commitmentDiscountRate: ILLUSTRATIVE_COMMITMENT_DISCOUNT,
+        },
+      );
 
-      const workloadRecommendations = workloads.map((workload) => {
-        const monthlyInputTokens =
-          workload.monthlyRequests * workload.averageInputTokens;
-
-        const monthlyOutputTokens =
-          workload.monthlyRequests * workload.averageOutputTokens;
-
-        const monthlyCachedInputTokens = Math.round(
-          monthlyInputTokens * (workload.cachedInputPercentage / 100),
-        );
-
-        const catalogWorkload: CatalogWorkload = {
-          modelId: workload.modelId,
-          monthlyInputTokens,
-          monthlyOutputTokens,
-          monthlyCachedInputTokens,
-        };
-
-        const routingResult = routeWorkload({
-          workload: catalogWorkload,
-          taskCategory: workload.taskCategory,
-          complexity: workload.complexity,
-          batchEligiblePercentage: workload.batchEligiblePercentage,
-          eligibleModelIds: pricingCatalog.map((model) => model.id),
-        });
-
-        const currentCost = portfolioResult.lines.find(
-          (line) => line.workloadId === workload.id,
-        );
-
-        if (!currentCost) {
-          throw new Error(
-            `Missing calculated cost for workload: ${workload.id}`,
-          );
-        }
-
-        return {
-          workloadId: workload.id,
-          routingResult,
-          currentMonthlyCost: currentCost.monthlyCost,
-        };
-      });
-
-      setResult(portfolioResult);
-      setRecommendations(workloadRecommendations);
+      setResult(optimizationResult);
     } catch (err) {
       setResult(null);
-      setRecommendations(null);
 
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to calculate portfolio costs.",
+          : "Unable to optimize portfolio costs.",
       );
     }
   }
@@ -204,15 +151,13 @@ export default function PortfolioAnalyzer() {
         </h2>
 
         <p className="mt-2 text-sm text-gray-400">
-          Add multiple AI workloads and calculate their combined monthly
-          and annual costs.
+          Add multiple AI workloads and identify opportunities to reduce
+          their combined monthly and annual inference costs.
         </p>
       </div>
 
-      {/* Gemini-powered natural-language workload intake */}
       <WorkloadIntake onAddWorkload={addExtractedWorkload} />
 
-      {/* Existing manual workload portfolio form */}
       <form onSubmit={handleSubmit} className="space-y-6">
         {workloads.map((workload, index) => (
           <section
@@ -363,6 +308,33 @@ export default function PortfolioAnalyzer() {
           </section>
         ))}
 
+        <div className="rounded-xl border border-violet-400/20 bg-violet-400/[0.05] p-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={includeCommittedCapacity}
+              onChange={(event) => {
+                setIncludeCommittedCapacity(event.target.checked);
+                setResult(null);
+                setError("");
+              }}
+              className="mt-1 h-4 w-4 accent-violet-500"
+            />
+
+            <span>
+              <span className="block text-sm font-medium text-white">
+                Include committed-capacity scenario
+              </span>
+
+              <span className="mt-1 block text-xs leading-relaxed text-gray-400">
+                Evaluate an illustrative 20% discount on the optimized
+                monthly cost. This is a modelling assumption, not a
+                verified provider offer or guaranteed saving.
+              </span>
+            </span>
+          </label>
+        </div>
+
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
@@ -376,7 +348,7 @@ export default function PortfolioAnalyzer() {
             type="submit"
             className="rounded-lg bg-violet-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
           >
-            Calculate portfolio cost
+            Optimize portfolio
           </button>
         </div>
       </form>
@@ -396,144 +368,169 @@ export default function PortfolioAnalyzer() {
           className="mt-8 border-t border-white/10 pt-6"
         >
           <h3 className="text-xl font-semibold text-white">
-            Portfolio results
+            Optimization results
           </h3>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <p className="mt-2 text-sm text-gray-400">
+            Estimated portfolio savings based on the selected workloads,
+            model pricing, caching and batch eligibility.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <ResultCard
-              label="Total monthly cost"
-              value={currencyFormatter.format(result.totalMonthlyCost)}
+              label="Baseline monthly cost"
+              value={currencyFormatter.format(result.baselineMonthlyCost)}
             />
 
             <ResultCard
-              label="Total annual cost"
-              value={currencyFormatter.format(result.totalAnnualCost)}
+              label="Optimized monthly cost"
+              value={currencyFormatter.format(result.optimizedMonthlyCost)}
             />
+
+            <ResultCard
+              label="Estimated monthly savings"
+              value={currencyFormatter.format(result.monthlySavings)}
+              highlight
+            />
+
+            <ResultCard
+              label="Estimated annual savings"
+              value={currencyFormatter.format(result.annualSavings)}
+              highlight
+            />
+          </div>
+
+          <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm text-gray-400">
+                  Overall estimated savings
+                </p>
+                <p className="mt-1 text-3xl font-bold text-emerald-300">
+                  {result.savingsPercentage.toFixed(2)}%
+                </p>
+              </div>
+
+              <div className="text-right">
+                <p className="text-sm text-gray-400">
+                  Optimized annual cost
+                </p>
+                <p className="mt-1 text-xl font-semibold text-white">
+                  {currencyFormatter.format(result.optimizedAnnualCost)}
+                </p>
+              </div>
+            </div>
           </div>
 
           <h4 className="mt-7 font-semibold text-white">
-            Individual workload breakdown
+            Savings breakdown
+          </h4>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <SavingsCard
+              label="Model downgrade"
+              value={result.savings.modelDowngrade}
+            />
+            <SavingsCard
+              label="Prompt caching"
+              value={result.savings.caching}
+            />
+            <SavingsCard
+              label="Batch processing"
+              value={result.savings.batch}
+            />
+            <SavingsCard
+              label="Committed capacity scenario"
+              value={result.savings.committedCapacity}
+            />
+          </div>
+
+          {includeCommittedCapacity && (
+            <p className="mt-3 text-xs leading-relaxed text-amber-300">
+              The committed-capacity estimate uses an illustrative 20%
+              discount. Actual provider commitment terms, eligibility and
+              pricing must be verified independently.
+            </p>
+          )}
+
+          <h4 className="mt-7 font-semibold text-white">
+            Individual workload optimization
           </h4>
 
           <div className="mt-3 space-y-3">
-            {result.lines.map((line) => {
-              const recommendation = recommendations?.find(
-                (item) => item.workloadId === line.workloadId,
-              );
+            {result.workloads.map((workload) => (
+              <article
+                key={workload.workloadId}
+                className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+              >
+                <div className="flex flex-wrap justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-white">
+                      {workload.workloadName}
+                    </p>
 
-              const routingResult = recommendation?.routingResult;
+                    <p className="mt-1 text-sm text-gray-400">
+                      {workload.originalModelName}
+                      {workload.originalModelId !==
+                        workload.recommendedModelId && (
+                        <>
+                          {" → "}
+                          {workload.recommendedModelName}
+                        </>
+                      )}
+                    </p>
+                  </div>
 
-              const monthlySavings =
-                recommendation &&
-                routingResult?.status === "routed" &&
-                routingResult.estimatedMonthlyCost !== null
-                  ? recommendation.currentMonthlyCost -
-                    routingResult.estimatedMonthlyCost
-                  : null;
-
-              return (
-                <article
-                  key={line.workloadId}
-                  className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
-                >
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <div>
-                      <p className="font-medium text-white">
-                        {line.workloadName}
-                      </p>
-
-                      <p className="mt-1 text-sm text-gray-400">
-                        {line.modelName}
-                      </p>
-                    </div>
-
+                  <div className="text-right">
                     <p className="font-semibold text-violet-300">
-                      {currencyFormatter.format(line.monthlyCost)} / month
+                      {currencyFormatter.format(
+                        workload.optimizedMonthlyCost,
+                      )}{" "}
+                      / month
+                    </p>
+
+                    <p className="mt-1 text-sm text-gray-400">
+                      Baseline:{" "}
+                      {currencyFormatter.format(
+                        workload.baselineMonthlyCost,
+                      )}
                     </p>
                   </div>
+                </div>
 
-                  <div className="mt-3 grid gap-2 text-sm text-gray-400 sm:grid-cols-3">
-                    <p>
-                      Input: {line.monthlyInputTokens.toLocaleString()}
-                    </p>
-
-                    <p>
-                      Cached: {line.monthlyCachedInputTokens.toLocaleString()}
-                    </p>
-
-                    <p>
-                      Output: {line.monthlyOutputTokens.toLocaleString()}
-                    </p>
-                  </div>
-
-                  <p className="mt-2 text-sm text-gray-400">
-                    Annual cost: {currencyFormatter.format(line.annualCost)}
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  <p className="text-gray-300">
+                    Monthly savings:{" "}
+                    <span className="font-medium text-emerald-300">
+                      {currencyFormatter.format(workload.monthlySavings)}
+                    </span>
                   </p>
 
-                  {routingResult && (
-                    <div className="mt-4 border-t border-white/10 pt-4">
-                      {routingResult.status === "routed" &&
-                      routingResult.selectedModelName !== null &&
-                      routingResult.estimatedMonthlyCost !== null ? (
-                        <>
-                          <p className="font-medium text-violet-300">
-                            Recommended model:{" "}
-                            {routingResult.selectedModelName}
-                          </p>
+                  <p className="text-gray-300">
+                    Savings:{" "}
+                    <span className="font-medium text-emerald-300">
+                      {workload.savingsPercentage.toFixed(2)}%
+                    </span>
+                  </p>
+                </div>
 
-                          <p className="mt-1 text-sm text-gray-300">
-                            Estimated cost:{" "}
-                            {currencyFormatter.format(
-                              routingResult.estimatedMonthlyCost,
-                            )}{" "}
-                            / month ·{" "}
-                            {currencyFormatter.format(
-                              routingResult.estimatedMonthlyCost * 12,
-                            )}{" "}
-                            / year
-                          </p>
-
-                          {monthlySavings !== null && monthlySavings > 0 ? (
-                            <p className="mt-1 text-sm text-emerald-300">
-                              Estimated savings:{" "}
-                              {currencyFormatter.format(monthlySavings)} /
-                              month ·{" "}
-                              {currencyFormatter.format(monthlySavings * 12)} /
-                              year
-                            </p>
-                          ) : (
-                            <p className="mt-1 text-sm text-gray-400">
-                              The recommended model is not cheaper than the
-                              currently selected model.
-                            </p>
-                          )}
-                        </>
-                      ) : (
-                        <p className="text-sm text-gray-300">
-                          {routingResult.explanation}
-                        </p>
-                      )}
-
-                      <p className="mt-2 text-xs leading-relaxed text-gray-500">
-                        Recommendations require documented task-support
-                        evidence. Task complexity is recorded but has not been
-                        benchmarked.
-                      </p>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+                <p className="mt-3 text-sm leading-relaxed text-gray-400">
+                  {workload.reasoning}
+                </p>
+              </article>
+            ))}
           </div>
 
           <p className="mt-5 text-xs leading-relaxed text-gray-500">
-            These are baseline estimates using the selected models' catalogue
-            pricing. Cached input pricing is applied where supported, and
-            batch pricing is included where supported. Recommendations are
-            limited to models with documented task-support evidence. Task
-            complexity is recorded but has not been benchmarked. Savings
-            represent estimated pricing differences only. Equivalent output
-            quality and performance have not been independently benchmarked.
+            Estimates use the configured model pricing catalogue and
+            documented task-support evidence. Model routing does not establish
+            equivalent output quality or latency. Task complexity has not
+            been independently benchmarked. Caching and batch savings are
+            applied only where compatible pricing is available. Committed
+            capacity is{" "}
+            {includeCommittedCapacity
+              ? "shown as an illustrative 20% discount scenario, not a verified provider offer."
+              : "excluded unless explicitly enabled as a separate scenario."}
           </p>
         </section>
       )}
@@ -586,16 +583,43 @@ function NumberField({
 function ResultCard({
   label,
   value,
+  highlight = false,
 }: {
   label: string;
   value: string;
+  highlight?: boolean;
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <p className="text-sm text-gray-400">{label}</p>
 
-      <p className="mt-2 text-2xl font-semibold text-violet-300">
+      <p
+        className={`mt-2 text-2xl font-semibold ${
+          highlight ? "text-emerald-300" : "text-violet-300"
+        }`}
+      >
         {value}
+      </p>
+    </div>
+  );
+}
+
+function SavingsCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: number;
+}) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="text-sm text-gray-400">{label}</p>
+
+      <p className="mt-2 text-xl font-semibold text-emerald-300">
+        {currencyFormatter.format(value)}
+        <span className="ml-1 text-xs font-normal text-gray-500">
+          / month
+        </span>
       </p>
     </div>
   );

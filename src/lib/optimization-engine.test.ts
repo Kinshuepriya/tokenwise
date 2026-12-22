@@ -1,0 +1,205 @@
+
+import { describe, expect, it } from "vitest";
+import {
+  calculateBaselineCost,
+  optimizePortfolio,
+} from "./optimization-engine";
+import type { WorkloadPortfolio } from "./workload-types";
+
+describe("Optimization engine", () => {
+  const portfolio: WorkloadPortfolio = {
+    workloads: [
+      {
+        id: "support",
+        name: "Customer Support",
+        modelId: "gpt-6.2-sol",
+        taskCategory: "classification",
+        complexity: "medium",
+        monthlyRequests: 1000,
+        averageInputTokens: 1000,
+        averageOutputTokens: 500,
+        cachedInputPercentage: 50,
+        batchEligiblePercentage: 100,
+      },
+      {
+        id: "summaries",
+        name: "Document Summaries",
+        modelId: "mistral-small-4",
+        taskCategory: "summarisation",
+        complexity: "low",
+        monthlyRequests: 100,
+        averageInputTokens: 10000,
+        averageOutputTokens: 1000,
+        cachedInputPercentage: 0,
+        batchEligiblePercentage: 0,
+      },
+    ],
+  };
+
+  it("calculates baseline using standard list prices", () => {
+    const result = calculateBaselineCost(portfolio);
+
+    expect(result.lines[0].monthlyCost).toBe(7);
+    expect(result.lines[1].monthlyCost).toBeCloseTo(0.21);
+  });
+
+  it("does not apply caching or batch discounts to baseline", () => {
+    const result = calculateBaselineCost(portfolio);
+
+    expect(result.lines[0].monthlyCost).toBe(7);
+  });
+
+  it("calculates correct portfolio baseline totals", () => {
+    const result = calculateBaselineCost(portfolio);
+
+    expect(result.totalMonthlyCost).toBeCloseTo(7.21);
+    expect(result.totalAnnualCost).toBeCloseTo(86.52);
+  });
+
+  it("rejects an empty portfolio", () => {
+    expect(() =>
+      calculateBaselineCost({ workloads: [] }),
+    ).toThrow("Portfolio must contain at least one workload.");
+  });
+
+  it("retains the original model when no documented alternative exists", () => {
+    const result = optimizePortfolio(portfolio);
+
+    expect(result.workloads[0].recommendedModelId).toBe(
+      "gpt-6.2-sol",
+    );
+
+    expect(result.workloads[1].recommendedModelId).toBe(
+      "mistral-small-4",
+    );
+  });
+
+  it("applies caching and batch savings without double-counting", () => {
+    const result = optimizePortfolio(portfolio);
+
+    expect(result.savings.caching).toBeCloseTo(0.95);
+    expect(result.savings.batch).toBeCloseTo(3.025);
+    expect(result.savings.modelDowngrade).toBe(0);
+    expect(result.savings.committedCapacity).toBe(0);
+
+    expect(result.workloads[0].optimizedMonthlyCost).toBeCloseTo(
+      3.025,
+    );
+
+    expect(result.savings.total).toBeCloseTo(
+      result.monthlySavings,
+    );
+  });
+
+  it("selects a cheaper documented model for coding workloads", () => {
+    const codingPortfolio: WorkloadPortfolio = {
+      workloads: [
+        {
+          id: "coding",
+          name: "Code Generation",
+          modelId: "gpt-6.2-sol",
+          taskCategory: "coding",
+          complexity: "medium",
+          monthlyRequests: 1000,
+          averageInputTokens: 1000,
+          averageOutputTokens: 500,
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    };
+
+    const result = optimizePortfolio(codingPortfolio);
+
+    expect(result.workloads[0].recommendedModelId).toBe(
+      "mistral-small-4",
+    );
+
+    expect(result.savings.modelDowngrade).toBeCloseTo(6.55);
+    expect(result.optimizedMonthlyCost).toBeCloseTo(0.45);
+  });
+
+  it("does not apply commitment discounts by default", () => {
+    const result = optimizePortfolio(portfolio);
+
+    expect(result.savings.committedCapacity).toBe(0);
+  });
+
+  it("applies commitment discounts only when explicitly requested", () => {
+    const result = optimizePortfolio(portfolio, {
+      includeCommittedCapacityScenario: true,
+      commitmentDiscountRate: 0.20,
+    });
+
+    expect(result.savings.committedCapacity).toBeCloseTo(0.647);
+    expect(result.savings.total).toBeCloseTo(
+      result.monthlySavings,
+    );
+  });
+
+  it("applies exactly a 20% commitment discount to a single workload", () => {
+    const singleWorkload: WorkloadPortfolio = {
+      workloads: [
+        {
+          id: "support",
+          name: "Customer Support",
+          modelId: "gpt-6.2-sol",
+          taskCategory: "classification",
+          complexity: "medium",
+          monthlyRequests: 1000,
+          averageInputTokens: 1000,
+          averageOutputTokens: 500,
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    };
+
+    const result = optimizePortfolio(singleWorkload, {
+      includeCommittedCapacityScenario: true,
+      commitmentDiscountRate: 0.2,
+    });
+
+    expect(result.baselineMonthlyCost).toBeCloseTo(7);
+    expect(result.optimizedMonthlyCost).toBeCloseTo(5.6);
+    expect(result.savings.committedCapacity).toBeCloseTo(1.4);
+    expect(result.monthlySavings).toBeCloseTo(1.4);
+    expect(result.savings.total).toBeCloseTo(1.4);
+  });
+
+  it("preserves the full cost when commitment is disabled for a single workload", () => {
+    const singleWorkload: WorkloadPortfolio = {
+      workloads: [
+        {
+          id: "support",
+          name: "Customer Support",
+          modelId: "gpt-6.2-sol",
+          taskCategory: "classification",
+          complexity: "medium",
+          monthlyRequests: 1000,
+          averageInputTokens: 1000,
+          averageOutputTokens: 500,
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    };
+
+    const result = optimizePortfolio(singleWorkload);
+
+    expect(result.baselineMonthlyCost).toBeCloseTo(7);
+    expect(result.optimizedMonthlyCost).toBeCloseTo(7);
+    expect(result.savings.committedCapacity).toBe(0);
+    expect(result.monthlySavings).toBe(0);
+  });
+
+
+  it("rejects an invalid commitment discount rate", () => {
+    expect(() =>
+      optimizePortfolio(portfolio, {
+        includeCommittedCapacityScenario: true,
+        commitmentDiscountRate: 1.5,
+      }),
+    ).toThrow("Commitment discount rate must be between 0 and 1.");
+  });
+});
