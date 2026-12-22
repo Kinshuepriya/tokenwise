@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Lead {
+  id          String         @id @default(cuid())
+  email       String         @unique
+  name        String?
+  consentedAt DateTime       @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  reports     SharedReport[]
+
+  @@index([createdAt])
+}
+
+model SharedReport {
+  id         String    @id @default(cuid())
+  shareToken String    @unique @default(uuid()) @db.Uuid
+  reportData Json      @db.JsonB
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime? @db.Timestamptz(3)
+  leadId     String?
+  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([expiresAt])
+  @@index([createdAt])
+}
