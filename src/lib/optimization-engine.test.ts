@@ -122,6 +122,93 @@ describe("Optimization engine", () => {
     expect(result.optimizedMonthlyCost).toBeCloseTo(0.45);
   });
 
+  it("retains the original model for frontier workloads", () => {
+    const result = optimizePortfolio({
+      workloads: [
+        {
+          ...portfolio.workloads[0],
+          taskCategory: "code_generation",
+          qualityRequirement: "frontier",
+        },
+      ],
+    });
+
+    expect(result.workloads[0].recommendedModelId).toBe("gpt-6.2-sol");
+    expect(result.savings.modelDowngrade).toBe(0);
+    expect(result.workloads[0].reasoning).toContain(
+      "frontier requirement prevented automatic model substitution",
+    );
+    expect(result.workloads[0].reasoning).not.toContain(
+      "No verified quality benchmarks are available",
+    );
+  });
+
+  it.each(["good_enough", "cheapest_that_works"] as const)(
+    "selects the lowest-cost documented model for %s without asserting quality equivalence",
+    (qualityRequirement) => {
+      const result = optimizePortfolio({
+        workloads: [
+          {
+            ...portfolio.workloads[0],
+            taskCategory: "code_generation",
+            qualityRequirement,
+          },
+        ],
+      });
+
+      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-4");
+      expect(result.savings.modelDowngrade).toBeCloseTo(6.55);
+      expect(result.workloads[0].reasoning).toContain(
+        "no quality equivalence is asserted",
+      );
+      expect(result.workloads[0].reasoning).toContain(
+        "No verified quality benchmarks are available to distinguish good_enough from cheapest_that_works",
+      );
+    },
+  );
+
+  it.each(["good_enough", "cheapest_that_works"] as const)(
+    "retains the original model for unsupported task evidence with %s",
+    (qualityRequirement) => {
+      const result = optimizePortfolio({
+        workloads: [
+          {
+            ...portfolio.workloads[0],
+            taskCategory: "rag_qa",
+            qualityRequirement,
+          },
+        ],
+      });
+
+      expect(result.workloads[0].recommendedModelId).toBe("gpt-6.2-sol");
+      expect(result.savings.modelDowngrade).toBe(0);
+      expect(result.workloads[0].reasoning).toContain(
+        "no cheaper alternative with documented task support was established",
+      );
+    },
+  );
+
+  it.each(["good_enough", "cheapest_that_works"] as const)(
+    "retains the original model when no cheaper eligible alternative exists for %s",
+    (qualityRequirement) => {
+      const result = optimizePortfolio({
+        workloads: [
+          {
+            ...portfolio.workloads[1],
+            taskCategory: "code_generation",
+            qualityRequirement,
+          },
+        ],
+      });
+
+      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-4");
+      expect(result.savings.modelDowngrade).toBe(0);
+      expect(result.workloads[0].reasoning).toContain(
+        "no cheaper alternative with documented task support was established",
+      );
+    },
+  );
+
   it("does not apply commitment discounts by default", () => {
     const result = optimizePortfolio(portfolio);
 

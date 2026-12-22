@@ -5,7 +5,7 @@ import {
 } from "./cost-engine";
 
 import { getModelById, pricingCatalog } from "./pricing-catalog";
-import { routeWorkload } from "./model-routing";
+import { hasDocumentedTaskSupport } from "./model-capabilities";
 import { applyCommittedCapacityDiscount } from "./commitment-pricing";
 
 import {
@@ -13,8 +13,6 @@ import {
   type WorkloadPortfolio,
   type WorkloadLine,
 } from "./workload-types";
-
-import type { CatalogWorkload } from "./catalog-costing";
 
 export interface OptimizationSavings {
   modelDowngrade: number;
@@ -234,41 +232,40 @@ function optimizeWorkload(
     usage,
   );
 
-  // Stage 1: Select a cheaper model using standard pricing only.
-  const routingWorkload: CatalogWorkload = {
-    modelId: originalModel.id,
-    monthlyInputTokens: usage.monthlyInputTokens,
-    monthlyCachedInputTokens: 0,
-    monthlyOutputTokens: usage.monthlyOutputTokens,
-  };
-
-  const routing = routeWorkload({
-    workload: routingWorkload,
-    taskCategory: workload.taskCategory,
-    complexity: workload.complexity,
-    eligibleModelIds: pricingCatalog.map((model) => model.id),
-    batchEligiblePercentage: 0,
-  });
-
+  // Stage 1: Select a cheaper model using documented task support and
+  // standard monthly costs. Quality benchmarks are not currently available.
   let recommendedModel = originalModel;
   let modelDowngradeSavings = 0;
+  let modelSelectionReasoning: string;
 
-  if (routing.status === "routed" && routing.selectedModelId) {
-    const candidate = getModelById(routing.selectedModelId);
+  if (workload.qualityRequirement === "frontier") {
+    modelSelectionReasoning =
+      "The frontier requirement prevented automatic model substitution; the original model was retained.";
+  } else {
+    let selectedCost = baselineMonthlyCost;
 
-    if (candidate) {
-      const candidateCost = calculateCostForUsage(
-        candidate.id,
-        usage,
-      );
+    for (const candidate of pricingCatalog) {
+      if (
+        candidate.id === originalModel.id ||
+        !hasDocumentedTaskSupport(candidate.id, workload.taskCategory)
+      ) {
+        continue;
+      }
 
-      // Never recommend a more expensive model as a cost optimization.
-      if (candidateCost <= baselineMonthlyCost) {
+      const candidateCost = calculateCostForUsage(candidate.id, usage);
+
+      // Only a strictly cheaper alternative can be an automatic downgrade.
+      if (candidateCost < selectedCost) {
         recommendedModel = candidate;
-        modelDowngradeSavings =
-          baselineMonthlyCost - candidateCost;
+        selectedCost = candidateCost;
       }
     }
+
+    modelDowngradeSavings = baselineMonthlyCost - selectedCost;
+    modelSelectionReasoning =
+      recommendedModel.id !== originalModel.id
+        ? `${recommendedModel.name} was selected because it has documented support for ${workload.taskCategory} and a lower standard monthly cost; no quality equivalence is asserted.`
+        : "The original model was retained because no cheaper alternative with documented task support was established.";
   }
 
   const modelStandardCost = calculateCostForUsage(
@@ -378,12 +375,16 @@ function optimizeWorkload(
     );
   }
 
-  const reasoningParts = [
-    routing.status === "routed" &&
-    recommendedModel.id !== originalModel.id
-      ? routing.explanation
-      : "The original model was retained because no cheaper model with documented task support was established.",
-  ];
+  const reasoningParts = [modelSelectionReasoning];
+
+  if (
+    workload.qualityRequirement === "good_enough" ||
+    workload.qualityRequirement === "cheapest_that_works"
+  ) {
+    reasoningParts.push(
+      "No verified quality benchmarks are available to distinguish good_enough from cheapest_that_works; selection uses documented task support and standard price evidence only, without a model-quality ranking.",
+    );
+  }
 
   if (cachingSavings > 0) {
     reasoningParts.push(
