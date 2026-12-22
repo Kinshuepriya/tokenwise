@@ -41,11 +41,11 @@ describe("model capability registry", () => {
   });
 
   it("identifies documented task support", () => {
-    expect(hasDocumentedTaskSupport("mistral-large-4", "coding")).toBe(true);
-    expect(hasDocumentedTaskSupport("mistral-large-4", "reasoning")).toBe(true);
+    expect(hasDocumentedTaskSupport("mistral-large-4", "code_generation")).toBe(true);
+    expect(hasDocumentedTaskSupport("mistral-large-4", "agentic_multi_step")).toBe(true);
   });
 
   it("does not claim undocumented tasks are unsupported", () => {
-    expect(hasDocumentedTaskSupport("gpt-6.2-sol", "classification")).toBe(false);
+    expect(hasDocumentedTaskSupport("gpt-6.2-sol", "classification_extraction")).toBe(false);
   });
 });

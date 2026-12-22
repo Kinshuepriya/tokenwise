@@ -10,7 +10,10 @@ import type { WorkloadLine } from "@/lib/workload-types";
 
 type ExtractedWorkload = Omit<
   WorkloadLine,
-  "id" | "modelId" | "cachedInputPercentage" | "batchEligiblePercentage"
+  | "id"
+  | "modelId"
+  | "cachedInputPercentage"
+  | "batchEligiblePercentage"
 >;
 
 interface WorkloadIntakeProps {
@@ -129,6 +132,7 @@ export default function WorkloadIntake({
     onAddWorkload({
       name: data.name.trim(),
       taskCategory: data.taskCategory,
+      qualityRequirement: "good_enough",
       complexity: data.complexity,
       monthlyRequests: data.monthlyRequests,
       averageInputTokens: data.averageInputTokens,
@@ -243,11 +247,12 @@ export default function WorkloadIntake({
                 }
               >
                 <option value="">Select category</option>
-                <option value="classification">Classification</option>
+                <option value="chat">Chat</option>
+                <option value="classification_extraction">Classification / extraction</option>
                 <option value="summarisation">Summarisation</option>
-                <option value="coding">Coding</option>
-                <option value="reasoning">Reasoning</option>
-                <option value="extraction">Extraction</option>
+                <option value="code_generation">Code generation</option>
+                <option value="rag_qa">RAG / Q&amp;A</option>
+                <option value="agentic_multi_step">Agentic / multi-step</option>
               </select>
             </Field>
 

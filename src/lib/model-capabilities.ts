@@ -19,7 +19,7 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     modelId: "gpt-6.2-sol",
     capabilities: [
       {
-        task: "coding",
+        task: "code_generation",
         evidenceSummary:
           "Official documentation describes coding and agentic workflows.",
         sourceUrl:
@@ -33,7 +33,14 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     modelId: "claude-sonnet-5-5",
     capabilities: [
       {
-        task: "coding",
+        task: "code_generation",
+        evidenceSummary:
+          "Official documentation identifies well-scoped coding workloads.",
+        sourceUrl:
+          "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+      },
+      {
+        task: "agentic_multi_step",
         evidenceSummary:
           "Official documentation identifies well-scoped coding and agentic workloads.",
         sourceUrl:
@@ -47,7 +54,7 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     modelId: "gemini-4-carbon",
     capabilities: [
       {
-        task: "coding",
+        task: "code_generation",
         evidenceSummary:
           "Google describes complex work across domains including coding.",
         sourceUrl:
@@ -61,16 +68,16 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     modelId: "mistral-large-4",
     capabilities: [
       {
-        task: "coding",
+        task: "code_generation",
         evidenceSummary:
-          "Official documentation describes the model as capable of agentic coding.",
+          "Official documentation describes the model as capable of coding.",
         sourceUrl:
           "https://docs.mistral.ai/models/mistral-large-4-0",
       },
       {
-        task: "reasoning",
+        task: "agentic_multi_step",
         evidenceSummary:
-          "Official documentation identifies it as a hybrid instruct-and-reasoning model.",
+          "Official documentation describes the model as capable of agentic coding.",
         sourceUrl:
           "https://docs.mistral.ai/models/mistral-large-4-0",
       },
@@ -82,16 +89,9 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     modelId: "mistral-small-4",
     capabilities: [
       {
-        task: "coding",
+        task: "code_generation",
         evidenceSummary:
           "Official documentation identifies coding as a supported capability.",
-        sourceUrl:
-          "https://mistral.ai/news/mistral-small-4/",
-      },
-      {
-        task: "reasoning",
-        evidenceSummary:
-          "Official documentation describes complex reasoning support.",
         sourceUrl:
           "https://mistral.ai/news/mistral-small-4/",
       },

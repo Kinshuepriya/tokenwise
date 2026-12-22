@@ -3,16 +3,23 @@ import { optimizePortfolio } from "../../../lib/optimization-engine";
 import { pricingCatalog } from "../../../lib/pricing-catalog";
 import { prisma } from "../../../lib/prisma";
 import type { Prisma } from "../../../generated/prisma/client";
-import type { TaskCategory, TaskComplexity } from "../../../lib/workload-types";
+import type { QualityRequirement, TaskCategory, TaskComplexity } from "../../../lib/workload-types";
 
 export const runtime = "nodejs";
 
 const taskCategories: readonly TaskCategory[] = [
-  "classification",
+  "chat",
+  "classification_extraction",
   "summarisation",
-  "coding",
-  "reasoning",
-  "extraction",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
+];
+
+const qualityRequirements: readonly QualityRequirement[] = [
+  "frontier",
+  "good_enough",
+  "cheapest_that_works",
 ];
 
 const complexities: readonly TaskComplexity[] = ["low", "medium", "high"];
@@ -24,6 +31,7 @@ const workloadSchema = z
     name: z.string().refine((value) => value.trim().length > 0),
     modelId: z.string().refine((value) => validModelIds.has(value)),
     taskCategory: z.enum(taskCategories),
+    qualityRequirement: z.enum(qualityRequirements),
     complexity: z.enum(complexities),
     monthlyRequests: z.number().safe().int().nonnegative(),
     averageInputTokens: z.number().safe().int().nonnegative(),

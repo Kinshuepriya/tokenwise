@@ -37,11 +37,12 @@ export interface RoutingResult {
 }
 
 const taskCategories: readonly TaskCategory[] = [
-  "classification",
+  "chat",
+  "classification_extraction",
   "summarisation",
-  "coding",
-  "reasoning",
-  "extraction",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
 ];
 
 const taskComplexities: readonly TaskComplexity[] = [

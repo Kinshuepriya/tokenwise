@@ -46,7 +46,7 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
 
 export default function WorkloadAnalyzer() {
   const [modelId, setModelId] = useState(initialCurrentModelId);
-  const [taskCategory, setTaskCategory] = useState<TaskCategory>("coding");
+  const [taskCategory, setTaskCategory] = useState<TaskCategory>("code_generation");
   const [optimizedModelId, setOptimizedModelId] = useState(
     initialOptimizedModelId
   );
@@ -176,11 +176,12 @@ export default function WorkloadAnalyzer() {
             }}
             className={inputClassName}
           >
-            <option value="coding">Coding</option>
-            <option value="reasoning">Reasoning</option>
-            <option value="classification">Classification</option>
+            <option value="chat">Chat</option>
+            <option value="classification_extraction">Classification / extraction</option>
             <option value="summarisation">Summarisation</option>
-            <option value="extraction">Extraction</option>
+            <option value="code_generation">Code generation</option>
+            <option value="rag_qa">RAG / Q&amp;A</option>
+            <option value="agentic_multi_step">Agentic / multi-step</option>
           </select>
         </label>
 

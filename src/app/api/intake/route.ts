@@ -12,12 +12,18 @@ const responseSchema = {
     taskCategory: {
       type: "STRING",
       enum: [
-        "classification",
+        "chat",
+        "classification_extraction",
         "summarisation",
-        "coding",
-        "reasoning",
-        "extraction",
+        "code_generation",
+        "rag_qa",
+        "agentic_multi_step",
       ],
+      nullable: true,
+    },
+    qualityRequirement: {
+      type: "STRING",
+      enum: ["frontier", "good_enough", "cheapest_that_works"],
       nullable: true,
     },
     complexity: {
@@ -32,6 +38,7 @@ const responseSchema = {
   required: [
     "name",
     "taskCategory",
+    "qualityRequirement",
     "complexity",
     "monthlyRequests",
     "averageInputTokens",
@@ -91,11 +98,18 @@ Never invent numerical values.
 If a field is missing or cannot be determined, return null.
 
 Task category definitions:
-- classification: assigning labels or categories
-- summarisation: shortening or condensing content
-- coding: generating, explaining, or modifying code
-- reasoning: multi-step analysis or problem solving
-- extraction: retrieving structured facts or fields from content
+ - chat: conversational exchanges
+ - classification_extraction: assigning labels or retrieving structured facts
+ - summarisation: shortening or condensing content
+ - code_generation: generating, explaining, or modifying code
+ - rag_qa: answering questions grounded in retrieved or supplied reference material
+ - agentic_multi_step: tasks involving multiple steps or tool-directed workflows
+
+Quality requirement:
+ - Return a quality requirement only when explicitly stated by the user; otherwise return null.
+ - frontier: must stay at the frontier
+ - good_enough: quality can be reduced if it remains sufficient
+ - cheapest_that_works: prioritize the lowest-cost option that works
 
 Complexity:
 - low: simple, short, straightforward operations

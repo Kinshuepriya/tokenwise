@@ -6,13 +6,19 @@ export const IntakeExtractionSchema = z
 
     taskCategory: z
       .enum([
-        "classification",
+        "chat",
+        "classification_extraction",
         "summarisation",
-        "coding",
-        "reasoning",
-        "extraction",
+        "code_generation",
+        "rag_qa",
+        "agentic_multi_step",
       ])
       .nullable(),
+
+    qualityRequirement: z
+      .enum(["frontier", "good_enough", "cheapest_that_works"])
+      .nullable()
+      .optional(),
 
     complexity: z.enum(["low", "medium", "high"]).nullable(),
 

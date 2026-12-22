@@ -2,11 +2,17 @@
 import { getModelById } from "./pricing-catalog";
 
 export type TaskCategory =
-  | "classification"
+  | "chat"
+  | "classification_extraction"
   | "summarisation"
-  | "coding"
-  | "reasoning"
-  | "extraction";
+  | "code_generation"
+  | "rag_qa"
+  | "agentic_multi_step";
+
+export type QualityRequirement =
+  | "frontier"
+  | "good_enough"
+  | "cheapest_that_works";
 
 export type TaskComplexity =
   | "low"
@@ -19,6 +25,7 @@ export interface WorkloadLine {
   modelId: string;
 
   taskCategory: TaskCategory;
+  qualityRequirement: QualityRequirement;
   complexity: TaskComplexity;
 
   monthlyRequests: number;
@@ -34,11 +41,18 @@ export interface WorkloadPortfolio {
 }
 
 const TASK_CATEGORIES: TaskCategory[] = [
-  "classification",
+  "chat",
+  "classification_extraction",
   "summarisation",
-  "coding",
-  "reasoning",
-  "extraction",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
+];
+
+const QUALITY_REQUIREMENTS: QualityRequirement[] = [
+  "frontier",
+  "good_enough",
+  "cheapest_that_works",
 ];
 
 const TASK_COMPLEXITIES: TaskComplexity[] = [
@@ -70,6 +84,10 @@ export function validateWorkloadLine(line: WorkloadLine): void {
 
   if (!TASK_CATEGORIES.includes(line.taskCategory)) {
     throw new Error("Invalid task category.");
+  }
+
+  if (!QUALITY_REQUIREMENTS.includes(line.qualityRequirement)) {
+    throw new Error("Invalid quality requirement.");
   }
 
   if (!TASK_COMPLEXITIES.includes(line.complexity)) {

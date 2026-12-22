@@ -20,7 +20,7 @@ const allModelIds = [
 function route(overrides: Partial<RoutingRequest> = {}) {
   return routeWorkload({
     workload: baseWorkload,
-    taskCategory: "coding",
+    taskCategory: "code_generation",
     complexity: "low",
     eligibleModelIds: allModelIds,
     ...overrides,
@@ -152,11 +152,11 @@ describe("Model routing", () => {
 
   it("preserves task category and complexity metadata", () => {
     const result = route({
-      taskCategory: "coding",
+      taskCategory: "code_generation",
       complexity: "high",
     });
 
-    expect(result.taskCategory).toBe("coding");
+    expect(result.taskCategory).toBe("code_generation");
     expect(result.complexity).toBe("high");
   });
 it("does not imply complexity changes model selection without benchmarks", () => {
@@ -309,7 +309,7 @@ it("does not imply complexity changes model selection without benchmarks", () =>
   });
     it("excludes models without documented support for the requested task", () => {
     const result = route({
-      taskCategory: "classification",
+      taskCategory: "classification_extraction",
       eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4"],
     });
 
@@ -321,32 +321,32 @@ it("does not imply complexity changes model selection without benchmarks", () =>
       "mistral-large-4",
     ]);
     expect(result.explanation).toContain(
-      "lacked documented evidence for classification",
+      "lacked documented evidence for classification_extraction",
     );
   });
 
-  it("routes reasoning tasks only to models with documented reasoning evidence", () => {
+  it("routes agentic tasks only to models with documented agentic evidence", () => {
     const result = route({
-      taskCategory: "reasoning",
+      taskCategory: "agentic_multi_step",
       eligibleModelIds: [
         "gpt-6.2-sol",
+        "claude-sonnet-5-5",
         "mistral-large-4",
-        "mistral-small-4",
       ],
     });
 
     expect(result.status).toBe("routed");
-    expect(result.selectedModelId).toBe("mistral-small-4");
+    expect(result.selectedModelId).toBe("mistral-large-4");
     expect(result.consideredModelIds).toEqual([
+      "claude-sonnet-5-5",
       "mistral-large-4",
-      "mistral-small-4",
     ]);
     expect(result.excludedModelIds).toEqual(["gpt-6.2-sol"]);
   });
 
   it("does not claim that complexity levels have been benchmarked", () => {
     const result = route({
-      taskCategory: "coding",
+      taskCategory: "code_generation",
       complexity: "high",
     });
 

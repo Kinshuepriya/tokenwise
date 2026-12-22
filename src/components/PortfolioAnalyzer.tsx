@@ -23,11 +23,12 @@ const inputClass =
   "w-full rounded-lg border border-white/10 bg-[#09090f] px-4 py-3 text-left text-white outline-none transition placeholder:text-gray-500 focus:border-violet-400";
 
 const taskCategories: TaskCategory[] = [
-  "classification",
+  "chat",
+  "classification_extraction",
   "summarisation",
-  "coding",
-  "reasoning",
-  "extraction",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
 ];
 
 const complexities: TaskComplexity[] = ["low", "medium", "high"];
@@ -67,7 +68,8 @@ function createWorkload(id: string, name: string): WorkloadLine {
     id,
     name,
     modelId: pricingCatalog[0]?.id ?? "",
-    taskCategory: "classification",
+    taskCategory: "classification_extraction",
+    qualityRequirement: "good_enough",
     complexity: "low",
     monthlyRequests: 10000,
     averageInputTokens: 500,
@@ -139,6 +141,7 @@ export default function PortfolioAnalyzer() {
       WorkloadLine,
       | "name"
       | "taskCategory"
+      | "qualityRequirement"
       | "complexity"
       | "monthlyRequests"
       | "averageInputTokens"

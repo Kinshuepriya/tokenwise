@@ -11,7 +11,7 @@ describe("Model recommendations", () => {
     monthlyOutputTokens: 1_000_000,
   };
 
-  const codingOptions = { taskCategory: "coding" as const };
+  const codingOptions = { taskCategory: "code_generation" as const };
 
   it("ranks documented coding models by monthly cost", () => {
     const recommendations = recommendModels(workload, codingOptions);
@@ -131,7 +131,7 @@ describe("Model recommendations", () => {
 
   it("rejects unsupported task categories for the current model", () => {
     expect(() =>
-      recommendModels(workload, { taskCategory: "classification" })
+      recommendModels(workload, { taskCategory: "classification_extraction" })
     ).toThrow("no documented support");
   });
 

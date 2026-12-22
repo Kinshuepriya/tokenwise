@@ -4,13 +4,32 @@ import {
   validateWorkloadLine,
   validateWorkloadPortfolio,
   type WorkloadLine,
+  type QualityRequirement,
+  type TaskCategory,
 } from "./workload-types";
+import { IntakeExtractionSchema } from "./intake-schema";
+
+const taskCategories: TaskCategory[] = [
+  "chat",
+  "classification_extraction",
+  "summarisation",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
+];
+
+const qualityRequirements: QualityRequirement[] = [
+  "frontier",
+  "good_enough",
+  "cheapest_that_works",
+];
 
 const validWorkload: WorkloadLine = {
   id: "workload-1",
   name: "Customer Support",
   modelId: "gpt-6.2-sol",
-  taskCategory: "classification",
+  taskCategory: "classification_extraction",
+  qualityRequirement: "good_enough",
   complexity: "medium",
   monthlyRequests: 10000,
   averageInputTokens: 500,
@@ -23,6 +42,21 @@ describe("validateWorkloadLine", () => {
   it("accepts a valid workload", () => {
     expect(() => validateWorkloadLine(validWorkload)).not.toThrow();
   });
+
+  it.each(taskCategories)("accepts task category %s", (taskCategory) => {
+    expect(() =>
+      validateWorkloadLine({ ...validWorkload, taskCategory }),
+    ).not.toThrow();
+  });
+
+  it.each(qualityRequirements)(
+    "accepts quality requirement %s",
+    (qualityRequirement) => {
+      expect(() =>
+        validateWorkloadLine({ ...validWorkload, qualityRequirement }),
+      ).not.toThrow();
+    },
+  );
 
   it("rejects an empty workload ID", () => {
     expect(() =>
@@ -67,6 +101,39 @@ describe("validateWorkloadLine", () => {
     expect(() =>
       validateWorkloadLine({ ...validWorkload, batchEligiblePercentage: -1 }),
     ).toThrow("Batch eligible percentage must be between 0 and 100.");
+  });
+});
+
+describe("IntakeExtractionSchema", () => {
+  const intake = {
+    name: "Customer support",
+    taskCategory: "classification_extraction",
+    complexity: "medium",
+    monthlyRequests: 1000,
+    averageInputTokens: 500,
+    averageOutputTokens: 100,
+  };
+
+  it.each(taskCategories)("accepts task category %s", (taskCategory) => {
+    expect(
+      IntakeExtractionSchema.safeParse({ ...intake, taskCategory }).success,
+    ).toBe(true);
+  });
+
+  it.each(qualityRequirements)(
+    "accepts quality requirement %s when present",
+    (qualityRequirement) => {
+      expect(
+        IntakeExtractionSchema.safeParse({
+          ...intake,
+          qualityRequirement,
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it("keeps quality preference optional for intake until its UI is added", () => {
+    expect(IntakeExtractionSchema.safeParse(intake).success).toBe(true);
   });
 });
 
