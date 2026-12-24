@@ -147,12 +147,26 @@ GitHub Actions is configured in `.github/workflows/ci.yml` to run dependency ins
 - Transactional email delivery is not implemented.
 - Production security, deployment, and load testing have not yet been independently verified.
 
+## Application screenshots
+
+### Homepage
+![TokenWise homepage](docs/screenshots/01-homepage.png)
+
+### Optimization results
+![TokenWise optimization results](docs/screenshots/02-optimization-results.png)
+
+### Shareable report link
+![TokenWise share link](docs/screenshots/03-share-link.png)
+
+### Public shareable report
+![TokenWise public report](docs/screenshots/04-shareable-report.png)
+
 ## Submission assets and deployment status
 
 - **Deployed application:** https://tokenwise-uzug.vercel.app/
 - **Demo video:** https://youtu.be/8jB47Wiy55k
 - **GitHub repository:** https://github.com/Kinshuepriya/tokenwise
-- **Application screenshots:** Pending capture (at least three required).
+- **Application screenshots:** Four screenshots included in `docs/screenshots/`.
 - **Lighthouse results:** Pending measurement against the assignment's mobile performance and accessibility targets.
 
 The demo video demonstrates workload creation, AI-powered intake, optimization recommendations, estimated savings, and shareable reports. Cost and savings figures are estimates based on the inputs and pricing assumptions used by the application.
