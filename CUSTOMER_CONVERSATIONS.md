@@ -51,17 +51,6 @@ There may be demand for convenient model and subscription comparisons, but subsc
 
 A generic pricing comparison may not be sufficiently differentiated. Testing real prompts across models and presenting cost, speed, and quality trade-offs could provide stronger product value.
 
-## Conversation 3 — Pending
-
-- Date:
-- Participant profile:
-- Primary AI usage:
-- Payment model:
-- Main pain points:
-- Reaction to TokenWise:
-- Willingness to pay:
-- Key insight:
-
 ## Overall observations
 
 1. Users frequently select models through trial and error rather than structured evaluation.
@@ -72,4 +61,4 @@ A generic pricing comparison may not be sufficiently differentiated. Testing rea
 
 ## Limitations
 
-These are qualitative responses from two individuals, not statistically representative market research. No willingness-to-pay amount, purchase commitment, or product-market fit is established. The third conversation remains outstanding.
+These are qualitative responses from two individuals, not statistically representative market research. No willingness-to-pay amount, purchase commitment, or product-market fit is established.
