@@ -1,4 +1,3 @@
-
 import { describe, expect, it } from "vitest";
 import {
   calculateBaselineCost,
@@ -25,7 +24,7 @@ describe("Optimization engine", () => {
       {
         id: "summaries",
         name: "Document Summaries",
-        modelId: "mistral-small-4",
+        modelId: "mistral-small-2603",
         taskCategory: "summarisation",
         qualityRequirement: "good_enough",
         complexity: "low",
@@ -72,7 +71,7 @@ describe("Optimization engine", () => {
     );
 
     expect(result.workloads[1].recommendedModelId).toBe(
-      "mistral-small-4",
+      "mistral-small-2603",
     );
   });
 
@@ -115,7 +114,7 @@ describe("Optimization engine", () => {
     const result = optimizePortfolio(codingPortfolio);
 
     expect(result.workloads[0].recommendedModelId).toBe(
-      "mistral-small-4",
+      "mistral-small-2603",
     );
 
     expect(result.savings.modelDowngrade).toBeCloseTo(6.55);
@@ -156,7 +155,7 @@ describe("Optimization engine", () => {
         ],
       });
 
-      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-4");
+      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-2603");
       expect(result.savings.modelDowngrade).toBeCloseTo(6.55);
       expect(result.workloads[0].reasoning).toContain(
         "no quality equivalence is asserted",
@@ -201,7 +200,7 @@ describe("Optimization engine", () => {
         ],
       });
 
-      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-4");
+      expect(result.workloads[0].recommendedModelId).toBe("mistral-small-2603");
       expect(result.savings.modelDowngrade).toBe(0);
       expect(result.workloads[0].reasoning).toContain(
         "no cheaper alternative with documented task support was established",
@@ -294,4 +293,73 @@ describe("Optimization engine", () => {
       }),
     ).toThrow("Commitment discount rate must be between 0 and 1.");
   });
+
+  it("returns at most three alternative models for each workload", () => {
+    const result = optimizePortfolio({
+      workloads: [
+        {
+          ...portfolio.workloads[0],
+          taskCategory: "code_generation",
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    });
+
+    expect(result.workloads[0].alternatives.length).toBeLessThanOrEqual(3);
+  });
+
+  it("excludes the current model from alternative recommendations", () => {
+    const result = optimizePortfolio({
+      workloads: [
+        {
+          ...portfolio.workloads[0],
+          taskCategory: "code_generation",
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    });
+
+    expect(
+      result.workloads[0].alternatives.every(
+        (alternative) => alternative.modelId !== "gpt-6.2-sol",
+      ),
+    ).toBe(true);
+  });
+
+  it("ranks alternatives by ascending standard monthly cost", () => {
+    const result = optimizePortfolio({
+      workloads: [
+        {
+          ...portfolio.workloads[0],
+          taskCategory: "code_generation",
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    });
+
+    const costs = result.workloads[0].alternatives.map(
+      (alternative) => alternative.monthlyCost,
+    );
+
+    expect(costs).toEqual([...costs].sort((first, second) => first - second));
+  });
+
+  it("returns no alternatives when current model task support is undocumented", () => {
+    const result = optimizePortfolio({
+      workloads: [
+        {
+          ...portfolio.workloads[0],
+          taskCategory: "rag_qa",
+          cachedInputPercentage: 0,
+          batchEligiblePercentage: 0,
+        },
+      ],
+    });
+
+    expect(result.workloads[0].alternatives).toEqual([]);
+  });
+
 });

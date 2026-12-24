@@ -30,21 +30,21 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     verifiedAt: "2026-12-21",
   },
   {
-    modelId: "claude-sonnet-5-5",
+    modelId: "claude-sonnet-5-6",
     capabilities: [
       {
         task: "code_generation",
         evidenceSummary:
           "Official documentation identifies well-scoped coding workloads.",
         sourceUrl:
-          "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+          "https://platform.claude.com/docs/en/models/sonnet-5-6/overview",
       },
       {
         task: "agentic_multi_step",
         evidenceSummary:
           "Official documentation identifies well-scoped coding and agentic workloads.",
         sourceUrl:
-          "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+          "https://platform.claude.com/docs/en/models/sonnet-5-6/overview",
       },
     ],
     complexityEvaluation: "not_evaluated",
@@ -65,7 +65,27 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     verifiedAt: "2026-12-21",
   },
   {
-    modelId: "mistral-large-4",
+    modelId: "gemini-4-neon",
+    capabilities: [
+      {
+        task: "code_generation",
+        evidenceSummary: "Google describes Neon as delivering high-performance coding.",
+        sourceUrl:
+          "https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon",
+      },
+      {
+        task: "agentic_multi_step",
+        evidenceSummary:
+          "Google describes Neon as supporting multi-step reasoning and agentic enterprise workflows.",
+        sourceUrl:
+          "https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon",
+      },
+    ],
+    complexityEvaluation: "not_evaluated",
+    verifiedAt: "2026-12-23",
+  },
+  {
+    modelId: "mistral-large",
     capabilities: [
       {
         task: "code_generation",
@@ -86,14 +106,14 @@ export const capabilityRegistry: ModelCapabilityProfile[] = [
     verifiedAt: "2026-12-21",
   },
   {
-    modelId: "mistral-small-4",
+    modelId: "mistral-small-2603",
     capabilities: [
       {
         task: "code_generation",
         evidenceSummary:
           "Official documentation identifies coding as a supported capability.",
         sourceUrl:
-          "https://mistral.ai/news/mistral-small-4/",
+          "https://docs.mistral.ai/models/mistral-small-4-0-26-03",
       },
     ],
     complexityEvaluation: "not_evaluated",

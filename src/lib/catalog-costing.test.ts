@@ -13,6 +13,7 @@ function modelWithoutCachedPricing(model: ModelPricing): ModelPricing {
     id: model.id,
     provider: model.provider,
     name: model.name,
+    pricingNotes: model.pricingNotes,
     inputPrice: model.inputPrice,
     outputPrice: model.outputPrice,
     currency: model.currency,
@@ -158,7 +159,7 @@ describe("Catalogue cost adapter", () => {
         monthlyCachedInputTokens: 200_000,
         monthlyOutputTokens: 500_000,
       },
-      "mistral-large-4"
+      "mistral-large"
     );
 
     expect(result).toEqual({
@@ -178,7 +179,7 @@ describe("Catalogue cost adapter", () => {
           monthlyCachedInputTokens: 100,
           monthlyOutputTokens: 1_000,
         },
-        "mistral-large-4"
+        "mistral-large"
       )
     ).not.toThrow();
   });
@@ -191,7 +192,7 @@ describe("Catalogue cost adapter", () => {
       monthlyOutputTokens: 500_000,
     };
     const originalModel = pricingCatalog.getModelById(workload.modelId);
-    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large");
     expect(originalModel).toBeDefined();
     expect(optimizedModel).toBeDefined();
     if (!originalModel || !optimizedModel) return;
@@ -256,7 +257,7 @@ describe("Catalogue cost adapter", () => {
 
   it("rejects cached usage when the current model has no cached price", () => {
     const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
-    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large");
     expect(currentModel).toBeDefined();
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
@@ -287,7 +288,7 @@ describe("Catalogue cost adapter", () => {
 
   it("rejects cached usage when the optimized model has no cached price", () => {
     const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
-    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large");
     expect(currentModel).toBeDefined();
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
@@ -318,7 +319,7 @@ describe("Catalogue cost adapter", () => {
 
   it("identifies both models when neither has cached pricing", () => {
     const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
-    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large");
     expect(currentModel).toBeDefined();
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;
@@ -352,7 +353,7 @@ describe("Catalogue cost adapter", () => {
 
   it("allows zero cached usage when neither model has cached pricing", () => {
     const currentModel = pricingCatalog.getModelById("gpt-6.2-sol");
-    const optimizedModel = pricingCatalog.getModelById("mistral-large-4");
+    const optimizedModel = pricingCatalog.getModelById("mistral-large");
     expect(currentModel).toBeDefined();
     expect(optimizedModel).toBeDefined();
     if (!currentModel || !optimizedModel) return;

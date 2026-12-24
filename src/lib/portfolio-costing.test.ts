@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from "vitest";
 import { calculatePortfolioCost } from "./portfolio-costing";
 import type { WorkloadPortfolio } from "./workload-types";
@@ -21,7 +20,7 @@ const portfolio: WorkloadPortfolio = {
     {
       id: "summaries",
       name: "Document Summaries",
-      modelId: "mistral-small-4",
+      modelId: "mistral-small-2603",
       taskCategory: "summarisation",
       qualityRequirement: "good_enough",
       complexity: "low",

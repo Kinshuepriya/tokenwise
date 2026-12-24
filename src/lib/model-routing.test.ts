@@ -11,10 +11,10 @@ const baseWorkload: CatalogWorkload = {
 
 const allModelIds = [
   "gpt-6.2-sol",
-  "claude-sonnet-5-5",
+  "claude-sonnet-5-6",
   "gemini-4-carbon",
-  "mistral-large-4",
-  "mistral-small-4",
+  "mistral-large",
+  "mistral-small-2603",
 ];
 
 function route(overrides: Partial<RoutingRequest> = {}) {
@@ -30,11 +30,11 @@ function route(overrides: Partial<RoutingRequest> = {}) {
 describe("Model routing", () => {
   it("selects the cheapest eligible model", () => {
     const result = route({
-      eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4", "mistral-small-4"],
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-large", "mistral-small-2603"],
     });
 
     expect(result.status).toBe("routed");
-    expect(result.selectedModelId).toBe("mistral-small-4");
+    expect(result.selectedModelId).toBe("mistral-small-2603");
     expect(result.selectedModelName).toBe("Mistral Small 4");
     expect(result.estimatedMonthlyCost).toBe(0.75);
   });
@@ -45,7 +45,7 @@ describe("Model routing", () => {
 
   it("preserves existing routing results at 0% batch eligibility", () => {
     const request = {
-      eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4", "mistral-small-4"],
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-large", "mistral-small-2603"],
     };
 
     expect(route({ ...request, batchEligiblePercentage: 0 })).toEqual(
@@ -57,8 +57,8 @@ describe("Model routing", () => {
     const result = route({
       eligibleModelIds: [
         "gpt-6.2-sol",
-        "claude-sonnet-5-5",
-        "mistral-small-4",
+        "claude-sonnet-5-6",
+        "mistral-small-2603",
       ],
       batchEligiblePercentage: 100,
     });
@@ -68,9 +68,9 @@ describe("Model routing", () => {
     expect(result.estimatedMonthlyCost).toBe(6);
     expect(result.consideredModelIds).toEqual([
       "gpt-6.2-sol",
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
     ]);
-    expect(result.excludedModelIds).toEqual(["mistral-small-4"]);
+    expect(result.excludedModelIds).toEqual(["mistral-small-2603"]);
   });
 
   it("uses blended standard and batch pricing at 50% eligibility", () => {
@@ -85,12 +85,12 @@ describe("Model routing", () => {
 
   it("excludes models without batch input and output pricing", () => {
     const result = route({
-      eligibleModelIds: ["gpt-6.2-sol", "mistral-small-4"],
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-small-2603"],
       batchEligiblePercentage: 50,
     });
 
     expect(result.selectedModelId).toBe("gpt-6.2-sol");
-    expect(result.excludedModelIds).toEqual(["mistral-small-4"]);
+    expect(result.excludedModelIds).toEqual(["mistral-small-2603"]);
     expect(result.explanation).toContain(
       "1 model(s) were excluded because batch input and output pricing is unsupported."
     );
@@ -98,7 +98,7 @@ describe("Model routing", () => {
 
   it("explains missing batch pricing when no model matches", () => {
     const result = route({
-      eligibleModelIds: ["mistral-small-4"],
+      eligibleModelIds: ["mistral-small-2603"],
       batchEligiblePercentage: 50,
     });
 
@@ -173,23 +173,23 @@ it("does not imply complexity changes model selection without benchmarks", () =>
 
   it("respects a maximum monthly cost budget", () => {
     const result = route({
-      eligibleModelIds: ["mistral-small-4", "mistral-large-4"],
+      eligibleModelIds: ["mistral-small-2603", "mistral-large"],
       maxMonthlyCost: 1,
     });
 
     expect(result.status).toBe("routed");
-    expect(result.selectedModelId).toBe("mistral-small-4");
+    expect(result.selectedModelId).toBe("mistral-small-2603");
     expect(result.estimatedMonthlyCost).toBe(0.75);
     expect(result.consideredModelIds).toEqual([
-      "mistral-large-4",
-      "mistral-small-4",
+      "mistral-large",
+      "mistral-small-2603",
     ]);
-    expect(result.excludedModelIds).toEqual(["mistral-large-4"]);
+    expect(result.excludedModelIds).toEqual(["mistral-large"]);
   });
 
   it("returns no_match when the budget is too restrictive", () => {
     const result = route({
-      eligibleModelIds: ["mistral-small-4", "mistral-large-4"],
+      eligibleModelIds: ["mistral-small-2603", "mistral-large"],
       maxMonthlyCost: 0.5,
     });
 
@@ -199,12 +199,12 @@ it("does not imply complexity changes model selection without benchmarks", () =>
     expect(result.estimatedMonthlyCost).toBeNull();
     expect(result.explanation).toContain("monthly budget");
     expect(result.consideredModelIds).toEqual([
-      "mistral-large-4",
-      "mistral-small-4",
+      "mistral-large",
+      "mistral-small-2603",
     ]);
     expect(result.excludedModelIds).toEqual([
-      "mistral-large-4",
-      "mistral-small-4",
+      "mistral-large",
+      "mistral-small-2603",
     ]);
   });
 
@@ -237,13 +237,13 @@ it("does not imply complexity changes model selection without benchmarks", () =>
         ...baseWorkload,
         monthlyCachedInputTokens: 400_000,
       },
-      eligibleModelIds: ["mistral-small-4", "gpt-6.2-sol"],
+      eligibleModelIds: ["mistral-small-2603", "gpt-6.2-sol"],
     });
 
     expect(result.status).toBe("routed");
     expect(result.selectedModelId).toBe("gpt-6.2-sol");
     expect(result.consideredModelIds).toEqual(["gpt-6.2-sol"]);
-    expect(result.excludedModelIds).toEqual(["mistral-small-4"]);
+    expect(result.excludedModelIds).toEqual(["mistral-small-2603"]);
   });
 
   it("rejects invalid budget values", () => {
@@ -265,7 +265,7 @@ it("does not imply complexity changes model selection without benchmarks", () =>
         monthlyInputTokens: 0,
         monthlyOutputTokens: 0,
       },
-      eligibleModelIds: ["claude-sonnet-5-5", "gpt-6.2-sol"],
+      eligibleModelIds: ["claude-sonnet-5-6", "gpt-6.2-sol"],
     });
 
     expect(result.status).toBe("routed");
@@ -310,7 +310,7 @@ it("does not imply complexity changes model selection without benchmarks", () =>
     it("excludes models without documented support for the requested task", () => {
     const result = route({
       taskCategory: "classification_extraction",
-      eligibleModelIds: ["gpt-6.2-sol", "mistral-large-4"],
+      eligibleModelIds: ["gpt-6.2-sol", "mistral-large"],
     });
 
     expect(result.status).toBe("no_match");
@@ -318,7 +318,7 @@ it("does not imply complexity changes model selection without benchmarks", () =>
     expect(result.consideredModelIds).toEqual([]);
     expect(result.excludedModelIds).toEqual([
       "gpt-6.2-sol",
-      "mistral-large-4",
+      "mistral-large",
     ]);
     expect(result.explanation).toContain(
       "lacked documented evidence for classification_extraction",
@@ -330,16 +330,16 @@ it("does not imply complexity changes model selection without benchmarks", () =>
       taskCategory: "agentic_multi_step",
       eligibleModelIds: [
         "gpt-6.2-sol",
-        "claude-sonnet-5-5",
-        "mistral-large-4",
+        "claude-sonnet-5-6",
+        "mistral-large",
       ],
     });
 
     expect(result.status).toBe("routed");
-    expect(result.selectedModelId).toBe("mistral-large-4");
+    expect(result.selectedModelId).toBe("mistral-large");
     expect(result.consideredModelIds).toEqual([
-      "claude-sonnet-5-5",
-      "mistral-large-4",
+      "claude-sonnet-5-6",
+      "mistral-large",
     ]);
     expect(result.excludedModelIds).toEqual(["gpt-6.2-sol"]);
   });

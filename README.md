@@ -12,6 +12,8 @@ TokenWise is an AI model cost-analysis and portfolio optimization application. I
 - PostgreSQL-backed report storage and public sharing links.
 - Consent-based lead capture.
 - Database-backed lead-submission rate limiting.
+- Separate database-backed rate limiting for AI intake requests.
+- Input-size validation and a 512-token maximum intake response.
 
 ## Technology
 
@@ -92,7 +94,13 @@ Optimization reports are recalculated and stored server-side. Each report receiv
 
 Public report access is limited to valid, unexpired reports. Lead submissions require explicit consent and are stored in PostgreSQL. The application does not send marketing emails.
 
-Lead capture allows 10 requests per 15-minute rate-limit window per configured bucket.
+Lead capture and AI intake use separate rate-limit buckets, allowing up to 10 requests per 15-minute window per configured bucket. Intake requests are limited to 16 KB of JSON body data, descriptions are limited to 5,000 characters, and Gemini output is capped at 512 tokens. These controls reduce abuse but do not constitute a hard daily dollar-spend cap. No verified $5/day LLM spend enforcement is implemented.
+
+## Pricing catalogue
+
+The verified pricing catalogue contains 17 active models across OpenAI, Anthropic, Google, Mistral, DeepSeek and Groq: three models for each provider except DeepSeek, which has exactly two. DeepSeek's official API pricing page currently lists only `deepseek-flash` and `deepseek-v4-pro` as active priced model IDs; retired aliases are excluded, and third-party-hosted DeepSeek models are not counted as native DeepSeek API models.
+
+Prices, source links, verification date, and model-specific assumptions are documented in [PRICING_SOURCES.md](PRICING_SOURCES.md). The cost engine uses static rates and cannot dynamically account for OpenAI long-context pricing, Anthropic Haiku's over-100K input tier, Google's context/service-tier pricing, or DeepSeek's time-dependent peak/off-peak pricing. DeepSeek entries use official peak rates as a conservative static estimate. Cached and batch prices are included only when explicitly supported by the source.
 
 ## Limitations
 
@@ -117,3 +125,35 @@ Before deploying:
 ## License
 
 No license has been specified for this repository.
+
+
+## Engineering decisions
+
+1. **Separate deterministic cost calculation from UI logic.** Pricing and cost calculations live in dedicated modules so they can be tested independently and reused by workload and portfolio analysis.
+2. **Use a static, source-documented pricing catalogue.** Each model records pricing assumptions, source URLs, and verification dates. This avoids silently presenting unverified live prices, although manual updates are required.
+3. **Treat model capability evidence separately from price.** A lower-priced model is not automatically considered equivalent. Recommendations use documented task-support evidence and communicate the limitations of that evidence.
+4. **Persist reports and rate-limit state in PostgreSQL.** Database-backed storage supports shareable reports and rate limiting across application instances, rather than relying only on process memory.
+5. **Validate AI-assisted intake with a strict schema.** Gemini extraction is treated as untrusted input. Responses are parsed and validated before being used, with missing values represented explicitly rather than fabricated.
+
+## Continuous integration
+
+GitHub Actions is configured in `.github/workflows/ci.yml` to run dependency installation, tests, TypeScript validation, linting, and a production build on pushes and pull requests targeting `main`.
+
+## Security and operational limitations
+
+- Intake and lead endpoints have separate rate-limit buckets.
+- Intake request size and generated output length are bounded.
+- A persistent daily LLM spend ledger and enforceable $5/day API budget are not implemented.
+- Transactional email delivery is not implemented.
+- Production security, deployment, and load testing have not yet been independently verified.
+
+## Submission assets and deployment status
+
+The following submission assets remain to be added after final verification:
+
+- **Deployed application URL:** Pending deployment and verification.
+- **Demo video:** Pending recording.
+- **Application screenshots:** At least three screenshots pending capture from the final application.
+- **Lighthouse results:** Pending measurement against the assignment's mobile performance and accessibility targets.
+
+Do not treat local development results as proof of production deployment or Lighthouse compliance.

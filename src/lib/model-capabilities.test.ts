@@ -20,6 +20,11 @@ describe("model capability registry", () => {
     }
   });
 
+  it("does not reintroduce the retired Hydrogen model", () => {
+    expect(pricingCatalog.some((model) => model.id === "gemini-4-hydrogen")).toBe(false);
+    expect(getCapabilityProfile("gemini-4-hydrogen")).toBeUndefined();
+  });
+
   it("contains valid evidence for every documented capability", () => {
     for (const profile of capabilityRegistry) {
       for (const capability of profile.capabilities) {
@@ -36,13 +41,40 @@ describe("model capability registry", () => {
   });
 
   it("returns a model capability profile by ID", () => {
-    expect(getCapabilityProfile("mistral-large-4")).toBeDefined();
+    expect(getCapabilityProfile("mistral-large")).toBeDefined();
     expect(getCapabilityProfile("unknown-model")).toBeUndefined();
   });
 
   it("identifies documented task support", () => {
-    expect(hasDocumentedTaskSupport("mistral-large-4", "code_generation")).toBe(true);
-    expect(hasDocumentedTaskSupport("mistral-large-4", "agentic_multi_step")).toBe(true);
+    expect(hasDocumentedTaskSupport("mistral-large", "code_generation")).toBe(true);
+    expect(hasDocumentedTaskSupport("mistral-large", "agentic_multi_step")).toBe(true);
+  });
+
+  it("recognizes Neon coding and agentic workflow support", () => {
+    const neon = getCapabilityProfile("gemini-4-neon");
+
+    expect(neon).toMatchObject({
+      modelId: "gemini-4-neon",
+      complexityEvaluation: "not_evaluated",
+      verifiedAt: "2026-12-23",
+      capabilities: [
+        {
+          task: "code_generation",
+          evidenceSummary: "Google describes Neon as delivering high-performance coding.",
+          sourceUrl:
+            "https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon",
+        },
+        {
+          task: "agentic_multi_step",
+          evidenceSummary:
+            "Google describes Neon as supporting multi-step reasoning and agentic enterprise workflows.",
+          sourceUrl:
+            "https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon",
+        },
+      ],
+    });
+    expect(hasDocumentedTaskSupport("gemini-4-neon", "code_generation")).toBe(true);
+    expect(hasDocumentedTaskSupport("gemini-4-neon", "agentic_multi_step")).toBe(true);
   });
 
   it("does not claim undocumented tasks are unsupported", () => {

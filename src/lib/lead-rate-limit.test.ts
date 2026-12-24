@@ -93,4 +93,20 @@ describe("consumeLeadRateLimit", () => {
     );
     expect(queryRaw).not.toHaveBeenCalled();
   });
+
+  it("uses a separate HMAC bucket for intake requests", async () => {
+    const headers = new Headers({
+      "x-trusted-client-ip": "203.0.113.8",
+    });
+
+    await consumeLeadRateLimit(headers, "intake");
+
+    const queryValues = queryRaw.mock.calls[0].slice(1);
+    const expectedHash = createHmac("sha256", secret)
+      .update("intake:203.0.113.8")
+      .digest("hex");
+
+    expect(queryValues).toContain(expectedHash);
+  });
+
 });

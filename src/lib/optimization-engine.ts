@@ -7,6 +7,10 @@ import {
 import { getModelById, pricingCatalog } from "./pricing-catalog";
 import { hasDocumentedTaskSupport } from "./model-capabilities";
 import { applyCommittedCapacityDiscount } from "./commitment-pricing";
+import {
+  recommendModels,
+  type ModelRecommendation,
+} from "./model-recommendations";
 
 import {
   validateWorkloadPortfolio,
@@ -34,6 +38,7 @@ export interface WorkloadOptimization {
   monthlySavings: number;
   savingsPercentage: number;
   reasoning: string;
+  alternatives: ModelRecommendation[];
 }
 
 export interface OptimizationResult {
@@ -89,6 +94,7 @@ interface OptimizedLineResult {
   batchSavings: number;
   committedCapacitySavings: number;
   reasoning: string;
+  alternatives: ModelRecommendation[];
 }
 
 function multiplySafeIntegers(
@@ -226,6 +232,25 @@ function optimizeWorkload(
   }
 
   const usage = getMonthlyTokenUsage(workload);
+
+  // Alternatives are ranked by standard model pricing only.
+  // Optimization discounts remain separate in the portfolio result.
+  const alternatives = hasDocumentedTaskSupport(
+    originalModel.id,
+    workload.taskCategory,
+  )
+    ? recommendModels(
+        {
+          modelId: originalModel.id,
+          monthlyInputTokens: usage.monthlyInputTokens,
+          monthlyCachedInputTokens: 0,
+          monthlyOutputTokens: usage.monthlyOutputTokens,
+        },
+        { taskCategory: workload.taskCategory },
+      )
+        .filter((recommendation) => !recommendation.isCurrentModel)
+        .slice(0, 3)
+    : [];
 
   const baselineMonthlyCost = calculateCostForUsage(
     originalModel.id,
@@ -425,6 +450,7 @@ function optimizeWorkload(
     batchSavings,
     committedCapacitySavings,
     reasoning: reasoningParts.join(" "),
+    alternatives,
   };
 }
 
@@ -534,6 +560,7 @@ export function optimizePortfolio(
               line.baselineMonthlyCost) *
             100,
       reasoning: line.reasoning,
+      alternatives: line.alternatives,
     }),
   );
 

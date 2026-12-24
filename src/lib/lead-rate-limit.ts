@@ -18,14 +18,17 @@ function clientAddress(headers: Headers): string {
   return value && isIP(value) ? value : GLOBAL_BUCKET;
 }
 
-export async function consumeLeadRateLimit(headers: Headers): Promise<boolean> {
+export async function consumeLeadRateLimit(
+  headers: Headers,
+  scope: "lead" | "intake" = "lead",
+): Promise<boolean> {
   const secret = process.env.LEAD_RATE_LIMIT_HASH_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error("Lead rate-limit hashing is not configured.");
   }
 
   const bucketKey = createHmac("sha256", secret)
-    .update(clientAddress(headers))
+    .update(scope === "lead" ? clientAddress(headers) : `${scope}:${clientAddress(headers)}`)
     .digest("hex");
 
   const [bucket] = await prisma.$queryRaw<Array<{ requestCount: number }>>`

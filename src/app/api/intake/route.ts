@@ -2,8 +2,13 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { IntakeExtractionSchema } from "@/lib/intake-schema";
+import { consumeLeadRateLimit } from "@/lib/lead-rate-limit";
+import { reserveIntakeBudget } from "@/lib/intake-daily-budget";
 
 export const runtime = "nodejs";
+
+const MAX_BODY_LENGTH = 16_384;
+const MAX_OUTPUT_TOKENS = 512;
 
 const responseSchema = {
   type: "OBJECT",
@@ -48,7 +53,31 @@ const responseSchema = {
 
 export async function POST(request: Request) {
   try {
-    const body: unknown = await request.json();
+    if (!(await consumeLeadRateLimit(request.headers, "intake"))) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 },
+      );
+    }
+
+    const rawBody = await request.text();
+
+    if (rawBody.length > MAX_BODY_LENGTH) {
+      return NextResponse.json(
+        { error: "Request body is too large." },
+        { status: 400 },
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json(
+        { error: "Malformed JSON request body." },
+        { status: 400 },
+      );
+    }
 
     if (
       typeof body !== "object" ||
@@ -80,6 +109,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "AI service is not configured." },
         { status: 503 },
+      );
+    }
+
+    const budgetReserved = await reserveIntakeBudget();
+
+    if (!budgetReserved) {
+      return NextResponse.json(
+        { error: "Daily AI processing budget reached. Please try again tomorrow." },
+        { status: 429 },
       );
     }
 
@@ -124,6 +162,7 @@ ${description}
         responseMimeType: "application/json",
         responseJsonSchema: responseSchema,
         temperature: 0,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
     });
 

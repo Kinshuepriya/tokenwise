@@ -39,3 +39,9 @@ model LeadRateLimit {
 
   @@index([windowStartedAt])
 }
+model IntakeDailyBudget {
+  dayKey               String   @id @db.VarChar(10)
+  reservedMicroDollars BigInt   @default(0)
+  requestCount         Int      @default(0)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+}

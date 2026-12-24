@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pricingCatalog } from "./pricing-catalog";
 import { recommendModels } from "./model-recommendations";
+import { capabilityRegistry } from "./model-capabilities";
 import type { CatalogWorkload } from "./catalog-costing";
 
 describe("Model recommendations", () => {
@@ -18,7 +19,7 @@ describe("Model recommendations", () => {
     const costs = recommendations.map((item) => item.monthlyCost);
 
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
-    expect(recommendations[0]?.modelId).toBe("mistral-small-4");
+    expect(recommendations[0]?.modelId).toBe("mistral-small-2603");
   });
 
   it("includes the current model and marks it as current", () => {
@@ -36,7 +37,7 @@ describe("Model recommendations", () => {
 
   it("calculates monthly savings against the current model", () => {
     const recommendation = recommendModels(workload, codingOptions).find(
-      (item) => item.modelId === "mistral-small-4"
+      (item) => item.modelId === "mistral-small-2603"
     );
 
     expect(recommendation).toMatchObject({
@@ -48,7 +49,7 @@ describe("Model recommendations", () => {
 
   it("includes documented capability evidence and source metadata", () => {
     const recommendation = recommendModels(workload, codingOptions).find(
-      (item) => item.modelId === "mistral-small-4"
+      (item) => item.modelId === "mistral-small-2603"
     );
 
     expect(recommendation?.evidenceSummary).toBeTruthy();
@@ -58,7 +59,7 @@ describe("Model recommendations", () => {
 
   it("excludes models without cached pricing", () => {
     const model = pricingCatalog.find(
-      (item) => item.id === "claude-sonnet-5-5"
+      (item) => item.id === "claude-sonnet-5-6"
     );
     expect(model).toBeDefined();
     if (!model) return;
@@ -88,7 +89,7 @@ describe("Model recommendations", () => {
 
     expect(recommendations.map((item) => item.modelId)).toEqual([
       "gpt-6.2-sol",
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
     ]);
   });
 
@@ -99,7 +100,9 @@ describe("Model recommendations", () => {
     );
 
     expect(recommendations.map((item) => item.modelId)).toEqual(
-      pricingCatalog.map((model) => model.id)
+      capabilityRegistry
+        .map((profile) => profile.modelId)
+        .filter((modelId) => pricingCatalog.some((model) => model.id === modelId))
     );
   });
 
