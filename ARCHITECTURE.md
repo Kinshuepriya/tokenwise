@@ -93,6 +93,62 @@ Lead submissions use a PostgreSQL-backed rate limiter. The configured limit is 1
 
 The bucket identifier is hashed using a configured secret. An optional client-IP header can be used only when a trusted proxy overwrites that header. Without a valid trusted header, requests use a shared fallback bucket.
 
+## Scalability: 10,000 Reports per Day
+
+The current application is designed as a relatively lightweight Next.js application backed by PostgreSQL. Handling 10,000 reports per day would require capacity planning and additional operational controls. This is a target architecture, not a claim that the current deployment has passed a 10,000-report load test.
+
+### Traffic assumptions
+
+10,000 reports per day represents approximately 0.12 report creations per second on average. Actual traffic would be uneven, so capacity planning should account for peak periods, concurrent users, report retrievals, and AI-assisted intake requests.
+
+An initial design target would be to handle 10–20 times average report creation traffic during peak periods, followed by load testing to establish actual capacity requirements.
+
+### Application scaling
+
+- Keep application instances stateless so multiple Next.js instances can run behind a load balancer.
+- Use horizontal scaling on the hosting platform based on request volume, latency, and resource utilization.
+- Keep expensive processing out of synchronous request paths where practical.
+- Introduce a background job queue for future asynchronous tasks such as report exports, notifications, and other non-interactive processing.
+- Apply request timeouts, bounded payload sizes, and concurrency limits.
+
+### Database scaling
+
+- Use managed PostgreSQL with connection pooling to prevent excessive database connections.
+- Add indexes for frequently queried fields, particularly report share tokens, expiration timestamps, and rate-limit lookup fields.
+- Monitor query latency, connection utilization, storage growth, and transaction contention.
+- Use caching for frequently accessed public reports where appropriate, with cache expiration aligned to report validity.
+- Consider read replicas or database capacity upgrades if measured read traffic becomes a bottleneck.
+
+### LLM cost and reliability controls
+
+AI-assisted intake introduces variable external API costs and provider availability dependencies.
+
+At higher traffic volumes, the system should:
+
+- Enforce a persistent daily spending budget before sending requests to the LLM provider.
+- Apply per-request token limits and input-length limits.
+- Track provider usage, estimated cost, failures, and latency.
+- Use bounded retries with backoff for transient provider failures.
+- Preserve manual workload entry when the external provider is unavailable.
+- Monitor provider spending separately from application hosting and database costs.
+
+The current application has request rate limiting and bounded intake inputs, but does not yet implement a persistent daily LLM spending ledger or an enforceable $5/day API budget.
+
+### Monitoring and validation
+
+Before targeting this traffic level, the application should undergo load testing with realistic report creation and retrieval workloads.
+
+Key metrics would include:
+
+- Requests per second and concurrent users.
+- API response latency, including p95 and p99.
+- Database connection utilization and query latency.
+- Report creation and retrieval error rates.
+- LLM request volume, provider latency, and estimated spending.
+- Hosting resource utilization and scaling behavior.
+
+The scaling approach should be adjusted using measured bottlenecks rather than assuming that adding application instances alone will solve database or external API constraints.
+
 ## Data flow
 
 1. A user enters workloads manually or submits a natural-language description.
