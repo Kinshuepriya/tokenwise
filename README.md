@@ -149,11 +149,12 @@ GitHub Actions is configured in `.github/workflows/ci.yml` to run dependency ins
 
 ## Submission assets and deployment status
 
-The following submission assets remain to be added after final verification:
-
-- **Deployed application URL:** Pending deployment and verification.
-- **Demo video:** Pending recording.
-- **Application screenshots:** At least three screenshots pending capture from the final application.
+- **Deployed application:** https://tokenwise-uzug.vercel.app/
+- **Demo video:** https://youtu.be/8jB47Wiy55k
+- **GitHub repository:** https://github.com/Kinshuepriya/tokenwise
+- **Application screenshots:** Pending capture (at least three required).
 - **Lighthouse results:** Pending measurement against the assignment's mobile performance and accessibility targets.
+
+The demo video demonstrates workload creation, AI-powered intake, optimization recommendations, estimated savings, and shareable reports. Cost and savings figures are estimates based on the inputs and pricing assumptions used by the application.
 
 Do not treat local development results as proof of production deployment or Lighthouse compliance.
