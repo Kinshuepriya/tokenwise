@@ -1,3 +1,4 @@
+
 # Build Log
 
 Development history is based on the repository's Git commit history. Entries distinguish committed implementation from later working-tree documentation and validation.
@@ -63,5 +64,15 @@ These changes were committed and pushed to the main branch on December 24.
 - Completed the optimized Next.js production build.
 - Reviewed the CI workflow, customer research status, build log, and Git history.
 - Confirmed five distinct commit dates from December 19 through December 23.
+- Deployed the application to Vercel and verified a generated shareable report.
+- Recorded and uploaded the project demonstration video.
+- Added five application screenshots to the repository, including the mobile Lighthouse audit evidence.
+- Ran a Chrome DevTools Lighthouse navigation audit against the deployed application in Mobile mode:
+  - Performance: 97 (target: 85 or above).
+  - Accessibility: 100 (target: 90 or above).
+  - Best Practices: 100 (target: 90 or above).
+- Updated the README with deployment details, screenshots, Lighthouse results, and operational limitations.
 
-The application was deployed to Vercel, and a shareable report was generated successfully. The demonstration video was recorded and uploaded. The third genuine customer interview, three application screenshots, and Lighthouse measurements remain outstanding.
+All three Lighthouse targets were met in the recorded audit. These scores represent a single audit and do not establish load-test performance or comprehensive production security.
+
+The third genuine customer interview remains outstanding. No interview responses have been fabricated.

@@ -1,3 +1,4 @@
+
 # TokenWise
 
 TokenWise is an AI model cost-analysis and portfolio optimization application. It helps users estimate LLM workload costs, compare eligible models, explore optimization scenarios, and share reports.
@@ -30,13 +31,17 @@ Next.js 16, React 19, TypeScript, Tailwind CSS, Prisma 7, PostgreSQL and Vitest.
 
 Clone the repository:
 
-    git clone https://github.com/Kinshuepriya/tokenwise.git
-    cd tokenwise
-    npm install
+```bash
+git clone https://github.com/Kinshuepriya/tokenwise.git
+cd tokenwise
+npm install
+```
 
 Create your local environment file:
 
-    cp .env.example .env.local
+```bash
+cp .env.example .env.local
+```
 
 Configure these variables in `.env.local`:
 
@@ -56,17 +61,23 @@ The IP header must be overwritten by a trusted proxy. If it is unset or invalid,
 
 Generate the Prisma client:
 
-    npx prisma generate --config prisma7.config.ts
+```bash
+npx prisma generate --config prisma7.config.ts
+```
 
 Apply migrations:
 
-    npx prisma migrate deploy --config prisma7.config.ts
+```bash
+npx prisma migrate deploy --config prisma7.config.ts
+```
 
 ## Development
 
 Start the development server:
 
-    npm run dev
+```bash
+npm run dev
+```
 
 Open http://localhost:3000.
 
@@ -74,19 +85,27 @@ Open http://localhost:3000.
 
 Run tests:
 
-    npm test
+```bash
+npm test
+```
 
 Run lint:
 
-    npm run lint
+```bash
+npm run lint
+```
 
 Create a production build:
 
-    npm run build
+```bash
+npm run build
+```
 
 Start the production server:
 
-    npm run start
+```bash
+npm run start
+```
 
 ## Shared reports and lead capture
 
@@ -126,7 +145,6 @@ Before deploying:
 
 No license has been specified for this repository.
 
-
 ## Engineering decisions
 
 1. **Separate deterministic cost calculation from UI logic.** Pricing and cost calculations live in dedicated modules so they can be tested independently and reused by workload and portfolio analysis.
@@ -145,30 +163,43 @@ GitHub Actions is configured in `.github/workflows/ci.yml` to run dependency ins
 - Intake request size and generated output length are bounded.
 - A persistent daily LLM spend ledger and enforceable $5/day API budget are not implemented.
 - Transactional email delivery is not implemented.
-- Production security, deployment, and load testing have not yet been independently verified.
+- The application is deployed to Vercel, but production security and load testing have not been independently verified.
 
 ## Application screenshots
 
 ### Homepage
+
 ![TokenWise homepage](docs/screenshots/01-homepage.png)
 
 ### Optimization results
+
 ![TokenWise optimization results](docs/screenshots/02-optimization-results.png)
 
 ### Shareable report link
+
 ![TokenWise share link](docs/screenshots/03-share-link.png)
 
 ### Public shareable report
+
 ![TokenWise public report](docs/screenshots/04-shareable-report.png)
+
+### Mobile Lighthouse audit
+
+![TokenWise mobile Lighthouse results](docs/screenshots/lighthouse-mobile.png)
 
 ## Submission assets and deployment status
 
 - **Deployed application:** https://tokenwise-uzug.vercel.app/
 - **Demo video:** https://youtu.be/8jB47Wiy55k
 - **GitHub repository:** https://github.com/Kinshuepriya/tokenwise
-- **Application screenshots:** Four screenshots included in `docs/screenshots/`.
-- **Lighthouse results:** Pending measurement against the assignment's mobile performance and accessibility targets.
+- **Application screenshots:** Five screenshots included in `docs/screenshots/`.
+- **Mobile Lighthouse audit (December 24, 2026):**
+  - Performance: 97 (target: 85 or above)
+  - Accessibility: 100 (target: 90 or above)
+  - Best Practices: 100 (target: 90 or above)
+
+All three Lighthouse targets were met in a Chrome DevTools mobile navigation audit against the deployed application.
 
 The demo video demonstrates workload creation, AI-powered intake, optimization recommendations, estimated savings, and shareable reports. Cost and savings figures are estimates based on the inputs and pricing assumptions used by the application.
 
-Do not treat local development results as proof of production deployment or Lighthouse compliance.
+Lighthouse scores represent a single audit and do not establish load-test performance or comprehensive production security.
