@@ -135,6 +135,24 @@ describe("IntakeExtractionSchema", () => {
   it("keeps quality preference optional for intake until its UI is added", () => {
     expect(IntakeExtractionSchema.safeParse(intake).success).toBe(true);
   });
+
+  it("rejects an unsupported task category", () => {
+    expect(
+      IntakeExtractionSchema.safeParse({
+        ...intake,
+        taskCategory: "unsupported_task",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects an unsupported quality requirement", () => {
+    expect(
+      IntakeExtractionSchema.safeParse({
+        ...intake,
+        qualityRequirement: "unsupported_quality",
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("validateWorkloadPortfolio", () => {
